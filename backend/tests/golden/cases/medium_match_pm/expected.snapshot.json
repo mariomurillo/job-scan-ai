@@ -1,0 +1,59 @@
+{
+  "band": "medium",
+  "checks": {
+    "recruiter.job_level_match": "pass",
+    "recruiter.measurable_results": "warn",
+    "recruiter.resume_tone": "pass",
+    "recruiter.web_presence": "fail",
+    "recruiter.word_count": "fail",
+    "searchability.contact_address": "pass",
+    "searchability.contact_email": "pass",
+    "searchability.contact_phone": "pass",
+    "searchability.date_formatting": "warn",
+    "searchability.education_match": "pass",
+    "searchability.file_type": "info",
+    "searchability.job_title_match": "warn",
+    "searchability.section_headings": "pass",
+    "searchability.summary": "warn"
+  },
+  "components": {
+    "education": [
+      1.0,
+      true
+    ],
+    "hard_skills": [
+      0.5408,
+      true
+    ],
+    "job_title": [
+      0.8,
+      true
+    ],
+    "other_keywords": [
+      0.0,
+      true
+    ],
+    "soft_skills": [
+      0.6334,
+      true
+    ]
+  },
+  "match_rate": 59,
+  "matched": [
+    "agile",
+    "communication",
+    "jira",
+    "leadership",
+    "product management",
+    "product roadmap",
+    "sql"
+  ],
+  "missing": [
+    "a/b testing",
+    "figma",
+    "negotiation skills",
+    "payment",
+    "product strategy",
+    "tableau"
+  ]
+}

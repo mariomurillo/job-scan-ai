@@ -1,0 +1,21 @@
+Priya Nair
+priya.nair@example.com | (555) 010-9921 | Seattle, WA
+
+SUMMARY
+Product Manager with five years of experience shipping B2B software, working closely with engineering and design.
+
+EXPERIENCE
+Product Manager, Initech Cloud, 2021 - 2024
+- Owned the roadmap for a workflow product used by 40 enterprise customers.
+- Wrote user stories and prioritized the backlog in Jira with an agile team.
+- Ran customer interviews and analyzed usage data in SQL to guide decisions.
+- Led cross-functional launches and presented results to leadership.
+
+Associate Product Manager, Umbrella Apps, 2019 - 2021
+- Coordinated releases with engineering and QA; improved onboarding conversion by 12%.
+
+EDUCATION
+B.B.A. Business Administration, Lakeside University, 2018
+
+SKILLS
+Product management, roadmap, agile, Jira, SQL, communication, stakeholder management, leadership

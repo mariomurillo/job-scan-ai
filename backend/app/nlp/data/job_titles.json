@@ -1,0 +1,105 @@
+{
+ "base": [
+  "engineer",
+  "developer",
+  "analyst",
+  "manager",
+  "designer",
+  "scientist",
+  "architect",
+  "consultant",
+  "specialist",
+  "coordinator",
+  "administrator",
+  "director",
+  "officer",
+  "lead",
+  "technician",
+  "accountant",
+  "recruiter",
+  "representative",
+  "associate",
+  "assistant",
+  "executive",
+  "supervisor",
+  "programmer",
+  "writer",
+  "editor",
+  "strategist",
+  "planner",
+  "producer",
+  "nurse",
+  "teacher",
+  "instructor",
+  "researcher",
+  "auditor",
+  "controller",
+  "advisor",
+  "agent",
+  "clerk",
+  "operator",
+  "buyer",
+  "marketer",
+  "owner",
+  "tester"
+ ],
+ "modifiers": [
+  "intern",
+  "junior",
+  "jr",
+  "entry",
+  "senior",
+  "sr",
+  "lead",
+  "principal",
+  "staff",
+  "head",
+  "chief",
+  "vice",
+  "president",
+  "associate",
+  "assistant",
+  "executive",
+  "manager",
+  "director"
+ ],
+ "levels": {
+  "intern": [
+   "intern",
+   "internship",
+   "trainee"
+  ],
+  "junior": [
+   "junior",
+   "jr",
+   "entry"
+  ],
+  "senior": [
+   "senior",
+   "sr"
+  ],
+  "lead": [
+   "lead",
+   "principal",
+   "staff"
+  ],
+  "manager": [
+   "manager",
+   "head"
+  ],
+  "director": [
+   "director"
+  ],
+  "executive": [
+   "vp",
+   "vice president",
+   "chief",
+   "ceo",
+   "cto",
+   "cfo",
+   "coo",
+   "cio",
+   "cmo"
+  ]
+ }
+}

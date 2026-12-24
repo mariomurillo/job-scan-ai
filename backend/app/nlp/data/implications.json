@@ -1,0 +1,1004 @@
+{
+ "version": "2026.12-1",
+ "family_pairs": [
+  [
+   "programming",
+   "data"
+  ],
+  [
+   "programming",
+   "quality"
+  ],
+  [
+   "programming",
+   "devops"
+  ],
+  [
+   "cloud",
+   "devops"
+  ],
+  [
+   "data",
+   "cloud"
+  ],
+  [
+   "programming",
+   "cloud"
+  ]
+ ],
+ "relations": [
+  {
+   "from": "spring boot",
+   "to": "spring",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Spring Boot is built on the Spring Framework"
+  },
+  {
+   "from": "spring",
+   "to": "java",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "The Spring Framework is a Java framework"
+  },
+  {
+   "from": "hibernate",
+   "to": "java",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Hibernate is a Java persistence library"
+  },
+  {
+   "from": "hibernate",
+   "to": "orm",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Hibernate is an object-relational mapping framework"
+  },
+  {
+   "from": "jpa",
+   "to": "java",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "JPA is the Java Persistence API specification"
+  },
+  {
+   "from": "jpa",
+   "to": "orm",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "JPA is a standard object-relational mapping API"
+  },
+  {
+   "from": "junit",
+   "to": "java",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "JUnit is a Java testing framework"
+  },
+  {
+   "from": "maven",
+   "to": "java",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Maven is a Java build tool, though it can also build other JVM languages"
+  },
+  {
+   "from": "gradle",
+   "to": "java",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Gradle is mostly used for Java builds, but also builds Kotlin, Groovy and Android projects"
+  },
+  {
+   "from": "django",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Django is a Python web framework"
+  },
+  {
+   "from": "flask",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Flask is a Python web framework"
+  },
+  {
+   "from": "fastapi",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "FastAPI is a Python web framework"
+  },
+  {
+   "from": "pytest",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "pytest is a Python testing framework"
+  },
+  {
+   "from": "asp.net",
+   "to": ".net",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "ASP.NET is a web framework of the .NET platform"
+  },
+  {
+   "from": "entity framework",
+   "to": ".net",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Entity Framework is the .NET data access library"
+  },
+  {
+   "from": "entity framework",
+   "to": "orm",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Entity Framework is an object-relational mapper"
+  },
+  {
+   "from": ".net",
+   "to": "c#",
+   "kind": "implies",
+   "tier": "likely",
+   "why": ".NET work is almost always C#, although F# and VB.NET exist"
+  },
+  {
+   "from": "ruby on rails",
+   "to": "ruby",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Ruby on Rails is a Ruby web framework"
+  },
+  {
+   "from": "laravel",
+   "to": "php",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Laravel is a PHP web framework"
+  },
+  {
+   "from": "nestjs",
+   "to": "node.js",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "NestJS runs on Node.js"
+  },
+  {
+   "from": "nestjs",
+   "to": "typescript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "NestJS is written in and used with TypeScript"
+  },
+  {
+   "from": "node.js",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Node.js executes JavaScript"
+  },
+  {
+   "from": "java",
+   "to": "object-oriented programming",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Java is an object-oriented language"
+  },
+  {
+   "from": "c#",
+   "to": "object-oriented programming",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "C# is an object-oriented language"
+  },
+  {
+   "from": "rest api",
+   "to": "api design",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Building REST APIs normally involves designing their interface"
+  },
+  {
+   "from": "grpc",
+   "to": "api design",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Working with gRPC normally involves defining service contracts"
+  },
+  {
+   "from": "graphql",
+   "to": "api design",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Working with GraphQL normally involves designing a schema"
+  },
+  {
+   "from": "spring boot",
+   "to": "back end development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Spring Boot is a server-side framework"
+  },
+  {
+   "from": "django",
+   "to": "back end development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Django is a server-side framework"
+  },
+  {
+   "from": "fastapi",
+   "to": "rest api",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "FastAPI is mainly used to build REST APIs"
+  },
+  {
+   "from": "spring boot",
+   "to": "microservices",
+   "kind": "related",
+   "why": "Spring Boot is often used for microservices but does not require them"
+  },
+  {
+   "from": "node.js",
+   "to": "express.js",
+   "kind": "related",
+   "why": "Node.js services often use Express but do not require it"
+  },
+  {
+   "from": "django",
+   "to": "postgresql",
+   "kind": "related",
+   "why": "Django projects often use PostgreSQL but support other databases"
+  },
+  {
+   "from": "jenkins",
+   "to": "groovy",
+   "kind": "related",
+   "why": "Jenkins pipelines are often written in Groovy but not always"
+  },
+  {
+   "from": "postgresql",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "PostgreSQL is a SQL database"
+  },
+  {
+   "from": "mysql",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "MySQL is a SQL database"
+  },
+  {
+   "from": "mariadb",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "MariaDB is a SQL database"
+  },
+  {
+   "from": "sqlite",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "SQLite is a SQL database"
+  },
+  {
+   "from": "sql server",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "SQL Server is queried with SQL"
+  },
+  {
+   "from": "bigquery",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "BigQuery is queried with SQL"
+  },
+  {
+   "from": "snowflake",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Snowflake is queried with SQL"
+  },
+  {
+   "from": "dbt",
+   "to": "sql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "dbt models are written in SQL"
+  },
+  {
+   "from": "postgresql",
+   "to": "relational database",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "PostgreSQL is a relational database"
+  },
+  {
+   "from": "mysql",
+   "to": "relational database",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "MySQL is a relational database"
+  },
+  {
+   "from": "mariadb",
+   "to": "relational database",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "MariaDB is a relational database"
+  },
+  {
+   "from": "sqlite",
+   "to": "relational database",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "SQLite is a relational database"
+  },
+  {
+   "from": "sql server",
+   "to": "relational database",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "SQL Server is a relational database"
+  },
+  {
+   "from": "rds",
+   "to": "relational database",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Amazon RDS is mostly relational, though it also offers other engines"
+  },
+  {
+   "from": "mongodb",
+   "to": "nosql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "MongoDB is a NoSQL database"
+  },
+  {
+   "from": "dynamodb",
+   "to": "nosql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "DynamoDB is a NoSQL database"
+  },
+  {
+   "from": "redis",
+   "to": "nosql",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Redis is a NoSQL key-value store"
+  },
+  {
+   "from": "pandas",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "pandas is a Python library"
+  },
+  {
+   "from": "numpy",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "NumPy is a Python library"
+  },
+  {
+   "from": "scikit-learn",
+   "to": "python",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "scikit-learn is a Python library"
+  },
+  {
+   "from": "scikit-learn",
+   "to": "machine learning",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "scikit-learn is a machine learning library"
+  },
+  {
+   "from": "pytorch",
+   "to": "deep learning",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "PyTorch is a deep learning framework"
+  },
+  {
+   "from": "tensorflow",
+   "to": "deep learning",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "TensorFlow is a deep learning framework"
+  },
+  {
+   "from": "keras",
+   "to": "deep learning",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Keras is a deep learning API"
+  },
+  {
+   "from": "deep learning",
+   "to": "machine learning",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Deep learning is a branch of machine learning"
+  },
+  {
+   "from": "airflow",
+   "to": "data pipelines",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Airflow orchestrates data pipelines"
+  },
+  {
+   "from": "etl",
+   "to": "data pipelines",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "ETL is a kind of data pipeline"
+  },
+  {
+   "from": "kafka",
+   "to": "message queues",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Kafka is a messaging platform"
+  },
+  {
+   "from": "tableau",
+   "to": "data visualization",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Tableau is a data visualization tool"
+  },
+  {
+   "from": "power bi",
+   "to": "data visualization",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Power BI is a data visualization tool"
+  },
+  {
+   "from": "spark",
+   "to": "python",
+   "kind": "related",
+   "why": "Spark is also used from Scala and Java"
+  },
+  {
+   "from": "spark",
+   "to": "scala",
+   "kind": "related",
+   "why": "Spark is written in Scala but is often used from other languages"
+  },
+  {
+   "from": "machine learning",
+   "to": "python",
+   "kind": "related",
+   "why": "Machine learning is often done in Python but not exclusively"
+  },
+  {
+   "from": "sql",
+   "to": "relational database",
+   "kind": "related",
+   "why": "SQL is mainly used with relational databases"
+  },
+  {
+   "from": "kafka",
+   "to": "spark",
+   "kind": "related",
+   "why": "Kafka data is often processed with Spark but they are independent tools"
+  },
+  {
+   "from": "ec2",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "EC2 is an AWS service"
+  },
+  {
+   "from": "s3",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "S3 is an AWS service"
+  },
+  {
+   "from": "lambda",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "AWS Lambda is an AWS service"
+  },
+  {
+   "from": "rds",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "RDS is an AWS service"
+  },
+  {
+   "from": "dynamodb",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "DynamoDB is an AWS service"
+  },
+  {
+   "from": "eks",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "EKS is an AWS service"
+  },
+  {
+   "from": "ecs",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "ECS is an AWS service"
+  },
+  {
+   "from": "cloudformation",
+   "to": "aws",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "CloudFormation is an AWS service"
+  },
+  {
+   "from": "bigquery",
+   "to": "google cloud",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "BigQuery is a Google Cloud service"
+  },
+  {
+   "from": "azure devops",
+   "to": "azure",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Azure DevOps belongs to Microsoft but can be used without Azure hosting"
+  },
+  {
+   "from": "aws",
+   "to": "cloud computing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "AWS is a cloud computing platform"
+  },
+  {
+   "from": "azure",
+   "to": "cloud computing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Azure is a cloud computing platform"
+  },
+  {
+   "from": "google cloud",
+   "to": "cloud computing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Google Cloud is a cloud computing platform"
+  },
+  {
+   "from": "lambda",
+   "to": "serverless",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "AWS Lambda is a serverless service"
+  },
+  {
+   "from": "eks",
+   "to": "kubernetes",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "EKS is managed Kubernetes"
+  },
+  {
+   "from": "openshift",
+   "to": "kubernetes",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "OpenShift is built on Kubernetes"
+  },
+  {
+   "from": "helm",
+   "to": "kubernetes",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Helm is the package manager for Kubernetes"
+  },
+  {
+   "from": "ecs",
+   "to": "containerization",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "ECS runs containers"
+  },
+  {
+   "from": "docker",
+   "to": "containerization",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Docker is a containerization platform"
+  },
+  {
+   "from": "kubernetes",
+   "to": "containerization",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Kubernetes orchestrates containers"
+  },
+  {
+   "from": "kubernetes",
+   "to": "docker",
+   "kind": "related",
+   "why": "Kubernetes can run container runtimes other than Docker"
+  },
+  {
+   "from": "terraform",
+   "to": "aws",
+   "kind": "related",
+   "why": "Terraform is often used with AWS but supports any provider"
+  },
+  {
+   "from": "react",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "React is a JavaScript library"
+  },
+  {
+   "from": "next.js",
+   "to": "react",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Next.js is a framework built on React"
+  },
+  {
+   "from": "redux",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Redux is a JavaScript state library"
+  },
+  {
+   "from": "react native",
+   "to": "react",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "React Native uses React, though some teams only know its mobile side"
+  },
+  {
+   "from": "react native",
+   "to": "mobile development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "React Native builds mobile apps"
+  },
+  {
+   "from": "angular",
+   "to": "typescript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Angular applications are written in TypeScript"
+  },
+  {
+   "from": "typescript",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "TypeScript is a superset of JavaScript"
+  },
+  {
+   "from": "vue.js",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Vue.js is a JavaScript framework"
+  },
+  {
+   "from": "nuxt.js",
+   "to": "vue.js",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Nuxt.js is a framework built on Vue.js"
+  },
+  {
+   "from": "svelte",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Svelte is a JavaScript framework"
+  },
+  {
+   "from": "sass",
+   "to": "css",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Sass compiles to CSS"
+  },
+  {
+   "from": "tailwind css",
+   "to": "css",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Tailwind CSS is a CSS framework"
+  },
+  {
+   "from": "react",
+   "to": "front end development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "React is a front-end library"
+  },
+  {
+   "from": "angular",
+   "to": "front end development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Angular is a front-end framework"
+  },
+  {
+   "from": "vue.js",
+   "to": "front end development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Vue.js is a front-end framework"
+  },
+  {
+   "from": "android",
+   "to": "mobile development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Android is a mobile platform"
+  },
+  {
+   "from": "ios",
+   "to": "mobile development",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "iOS is a mobile platform"
+  },
+  {
+   "from": "swift",
+   "to": "ios",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Swift is mainly used for Apple platforms but also runs on servers"
+  },
+  {
+   "from": "react",
+   "to": "html",
+   "kind": "related",
+   "why": "JSX is not the same as writing HTML"
+  },
+  {
+   "from": "react",
+   "to": "css",
+   "kind": "related",
+   "why": "React work does not prove CSS skills"
+  },
+  {
+   "from": "jest",
+   "to": "javascript",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Jest is a JavaScript testing framework"
+  },
+  {
+   "from": "react",
+   "to": "typescript",
+   "kind": "related",
+   "why": "React projects often use TypeScript but do not require it"
+  },
+  {
+   "from": "junit",
+   "to": "unit testing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "JUnit is a unit testing framework"
+  },
+  {
+   "from": "testng",
+   "to": "unit testing",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "TestNG is mainly for unit tests but also covers integration testing"
+  },
+  {
+   "from": "pytest",
+   "to": "unit testing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "pytest is a unit testing framework"
+  },
+  {
+   "from": "jest",
+   "to": "unit testing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Jest is a unit testing framework"
+  },
+  {
+   "from": "cypress",
+   "to": "test automation",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Cypress is a test automation tool"
+  },
+  {
+   "from": "playwright",
+   "to": "test automation",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Playwright is a test automation tool"
+  },
+  {
+   "from": "selenium",
+   "to": "test automation",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Selenium is a test automation tool"
+  },
+  {
+   "from": "jmeter",
+   "to": "load testing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "JMeter is a load testing tool"
+  },
+  {
+   "from": "load testing",
+   "to": "performance testing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Load testing is a kind of performance testing"
+  },
+  {
+   "from": "test-driven development",
+   "to": "unit testing",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Test-driven development is driven by unit tests"
+  },
+  {
+   "from": "git",
+   "to": "version control",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Git is a version control system"
+  },
+  {
+   "from": "github actions",
+   "to": "ci/cd",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "GitHub Actions is a CI/CD service"
+  },
+  {
+   "from": "gitlab ci",
+   "to": "ci/cd",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "GitLab CI is a CI/CD service"
+  },
+  {
+   "from": "jenkins",
+   "to": "ci/cd",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Jenkins is a CI/CD server"
+  },
+  {
+   "from": "circleci",
+   "to": "ci/cd",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "CircleCI is a CI/CD service"
+  },
+  {
+   "from": "argocd",
+   "to": "ci/cd",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Argo CD covers continuous delivery but not the build side"
+  },
+  {
+   "from": "argocd",
+   "to": "kubernetes",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Argo CD deploys to Kubernetes"
+  },
+  {
+   "from": "github actions",
+   "to": "github",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "GitHub Actions is part of GitHub"
+  },
+  {
+   "from": "gitlab ci",
+   "to": "gitlab",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "GitLab CI is part of GitLab"
+  },
+  {
+   "from": "terraform",
+   "to": "infrastructure as code",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Terraform is an infrastructure as code tool"
+  },
+  {
+   "from": "cloudformation",
+   "to": "infrastructure as code",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "CloudFormation is an infrastructure as code tool"
+  },
+  {
+   "from": "pulumi",
+   "to": "infrastructure as code",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Pulumi is an infrastructure as code tool"
+  },
+  {
+   "from": "ansible",
+   "to": "configuration management",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Ansible is a configuration management tool"
+  },
+  {
+   "from": "puppet",
+   "to": "configuration management",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Puppet is a configuration management tool"
+  },
+  {
+   "from": "chef",
+   "to": "configuration management",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Chef is a configuration management tool"
+  },
+  {
+   "from": "ansible",
+   "to": "infrastructure as code",
+   "kind": "implies",
+   "tier": "likely",
+   "why": "Ansible is mostly used to automate infrastructure setup"
+  },
+  {
+   "from": "prometheus",
+   "to": "monitoring",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Prometheus is a monitoring system"
+  },
+  {
+   "from": "grafana",
+   "to": "monitoring",
+   "kind": "implies",
+   "tier": "strong",
+   "why": "Grafana is a monitoring dashboard tool"
+  }
+ ]
+}

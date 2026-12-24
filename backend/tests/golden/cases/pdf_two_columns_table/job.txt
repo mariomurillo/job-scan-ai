@@ -1,0 +1,9 @@
+Data Analyst
+
+Fabrikam Insights is hiring a Data Analyst for our reporting team.
+
+Requirements
+- Strong SQL and Python skills; experience with Tableau and Excel.
+- Excellent communication and problem solving skills.
+- 2+ years of experience in data analysis.
+- Bachelor's degree in statistics or a related field.

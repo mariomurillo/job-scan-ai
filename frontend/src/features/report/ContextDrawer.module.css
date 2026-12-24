@@ -1,0 +1,8 @@
+.backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); display: flex; justify-content: flex-end; z-index: 50; }
+.panel { background: var(--color-surface); width: min(520px, 100%); height: 100%; padding: var(--space-4); overflow: auto; display: grid; align-content: start; gap: var(--space-3); }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.tabs { display: flex; gap: var(--space-2); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 10px; cursor: pointer; }
+.tabs .active { border-bottom-color: var(--color-primary); font-weight: 700; }
+.nav { display: flex; gap: var(--space-2); align-items: center; }
+@media (max-width: 899px) { .panel { width: 100%; } }

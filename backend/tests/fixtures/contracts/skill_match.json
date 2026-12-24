@@ -1,0 +1,40 @@
+{
+  "canonical": "sql",
+  "display": "SQL",
+  "category": "hard",
+  "jd_count": 4,
+  "resume_count": 2,
+  "matched": true,
+  "match_type": "exact",
+  "resume_spans": [
+    [
+      880,
+      883
+    ],
+    [
+      1502,
+      1505
+    ]
+  ],
+  "jd_spans": [
+    [
+      120,
+      123
+    ],
+    [
+      410,
+      413
+    ],
+    [
+      733,
+      736
+    ],
+    [
+      901,
+      904
+    ]
+  ],
+  "importance": 1.0,
+  "excluded": false,
+  "credit": 1.0
+}

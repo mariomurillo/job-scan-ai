@@ -1,0 +1,64 @@
+{
+  "band": "low",
+  "checks": {
+    "recruiter.job_level_match": "warn",
+    "recruiter.measurable_results": "warn",
+    "recruiter.resume_tone": "pass",
+    "recruiter.web_presence": "fail",
+    "recruiter.word_count": "fail",
+    "searchability.contact_address": "pass",
+    "searchability.contact_email": "pass",
+    "searchability.contact_phone": "pass",
+    "searchability.date_formatting": "warn",
+    "searchability.education_match": "info",
+    "searchability.file_type": "info",
+    "searchability.job_title_match": "fail",
+    "searchability.section_headings": "pass",
+    "searchability.summary": "warn"
+  },
+  "components": {
+    "education": [
+      0.0,
+      false
+    ],
+    "hard_skills": [
+      0.0,
+      true
+    ],
+    "job_title": [
+      0.0,
+      true
+    ],
+    "other_keywords": [
+      0.0,
+      true
+    ],
+    "soft_skills": [
+      0.0,
+      false
+    ]
+  },
+  "match_rate": 0,
+  "matched": [],
+  "missing": [
+    "aws",
+    "back end development",
+    "build",
+    "ci/cd",
+    "code review",
+    "docker",
+    "git",
+    "java",
+    "jenkins",
+    "kubernetes",
+    "microservices",
+    "postgresql",
+    "redis",
+    "rest api",
+    "scalability",
+    "servic",
+    "spring boot",
+    "sql",
+    "unit testing"
+  ]
+}

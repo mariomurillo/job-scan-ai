@@ -1,0 +1,847 @@
+{
+ ".net": [
+  [
+   ".net",
+   "c#"
+  ]
+ ],
+ "airflow": [
+  [
+   "airflow",
+   "data pipelines"
+  ]
+ ],
+ "android": [
+  [
+   "android",
+   "mobile development"
+  ]
+ ],
+ "angular": [
+  [
+   "angular",
+   "front end development"
+  ],
+  [
+   "angular",
+   "typescript"
+  ],
+  [
+   "angular",
+   "typescript",
+   "javascript"
+  ]
+ ],
+ "ansible": [
+  [
+   "ansible",
+   "configuration management"
+  ],
+  [
+   "ansible",
+   "infrastructure as code"
+  ]
+ ],
+ "argocd": [
+  [
+   "argocd",
+   "ci/cd"
+  ],
+  [
+   "argocd",
+   "kubernetes"
+  ],
+  [
+   "argocd",
+   "kubernetes",
+   "containerization"
+  ]
+ ],
+ "asp.net": [
+  [
+   "asp.net",
+   ".net"
+  ]
+ ],
+ "aws": [
+  [
+   "aws",
+   "cloud computing"
+  ]
+ ],
+ "azure": [
+  [
+   "azure",
+   "cloud computing"
+  ]
+ ],
+ "azure devops": [
+  [
+   "azure devops",
+   "azure"
+  ]
+ ],
+ "bigquery": [
+  [
+   "bigquery",
+   "google cloud"
+  ],
+  [
+   "bigquery",
+   "google cloud",
+   "cloud computing"
+  ],
+  [
+   "bigquery",
+   "sql"
+  ]
+ ],
+ "c#": [
+  [
+   "c#",
+   "object-oriented programming"
+  ]
+ ],
+ "chef": [
+  [
+   "chef",
+   "configuration management"
+  ]
+ ],
+ "circleci": [
+  [
+   "circleci",
+   "ci/cd"
+  ]
+ ],
+ "cloudformation": [
+  [
+   "cloudformation",
+   "aws"
+  ],
+  [
+   "cloudformation",
+   "aws",
+   "cloud computing"
+  ],
+  [
+   "cloudformation",
+   "infrastructure as code"
+  ]
+ ],
+ "cypress": [
+  [
+   "cypress",
+   "test automation"
+  ]
+ ],
+ "dbt": [
+  [
+   "dbt",
+   "sql"
+  ]
+ ],
+ "deep learning": [
+  [
+   "deep learning",
+   "machine learning"
+  ]
+ ],
+ "django": [
+  [
+   "django",
+   "back end development"
+  ],
+  [
+   "django",
+   "python"
+  ]
+ ],
+ "docker": [
+  [
+   "docker",
+   "containerization"
+  ]
+ ],
+ "dynamodb": [
+  [
+   "dynamodb",
+   "aws"
+  ],
+  [
+   "dynamodb",
+   "aws",
+   "cloud computing"
+  ],
+  [
+   "dynamodb",
+   "nosql"
+  ]
+ ],
+ "ec2": [
+  [
+   "ec2",
+   "aws"
+  ],
+  [
+   "ec2",
+   "aws",
+   "cloud computing"
+  ]
+ ],
+ "ecs": [
+  [
+   "ecs",
+   "aws"
+  ],
+  [
+   "ecs",
+   "aws",
+   "cloud computing"
+  ],
+  [
+   "ecs",
+   "containerization"
+  ]
+ ],
+ "eks": [
+  [
+   "eks",
+   "aws"
+  ],
+  [
+   "eks",
+   "aws",
+   "cloud computing"
+  ],
+  [
+   "eks",
+   "kubernetes"
+  ],
+  [
+   "eks",
+   "kubernetes",
+   "containerization"
+  ]
+ ],
+ "entity framework": [
+  [
+   "entity framework",
+   ".net"
+  ],
+  [
+   "entity framework",
+   "orm"
+  ]
+ ],
+ "etl": [
+  [
+   "etl",
+   "data pipelines"
+  ]
+ ],
+ "fastapi": [
+  [
+   "fastapi",
+   "python"
+  ],
+  [
+   "fastapi",
+   "rest api"
+  ]
+ ],
+ "flask": [
+  [
+   "flask",
+   "python"
+  ]
+ ],
+ "git": [
+  [
+   "git",
+   "version control"
+  ]
+ ],
+ "github actions": [
+  [
+   "github actions",
+   "ci/cd"
+  ],
+  [
+   "github actions",
+   "github"
+  ]
+ ],
+ "gitlab ci": [
+  [
+   "gitlab ci",
+   "ci/cd"
+  ],
+  [
+   "gitlab ci",
+   "gitlab"
+  ]
+ ],
+ "google cloud": [
+  [
+   "google cloud",
+   "cloud computing"
+  ]
+ ],
+ "gradle": [
+  [
+   "gradle",
+   "java"
+  ]
+ ],
+ "grafana": [
+  [
+   "grafana",
+   "monitoring"
+  ]
+ ],
+ "graphql": [
+  [
+   "graphql",
+   "api design"
+  ]
+ ],
+ "grpc": [
+  [
+   "grpc",
+   "api design"
+  ]
+ ],
+ "helm": [
+  [
+   "helm",
+   "kubernetes"
+  ],
+  [
+   "helm",
+   "kubernetes",
+   "containerization"
+  ]
+ ],
+ "hibernate": [
+  [
+   "hibernate",
+   "java"
+  ],
+  [
+   "hibernate",
+   "java",
+   "object-oriented programming"
+  ],
+  [
+   "hibernate",
+   "orm"
+  ]
+ ],
+ "ios": [
+  [
+   "ios",
+   "mobile development"
+  ]
+ ],
+ "java": [
+  [
+   "java",
+   "object-oriented programming"
+  ]
+ ],
+ "jenkins": [
+  [
+   "jenkins",
+   "ci/cd"
+  ]
+ ],
+ "jest": [
+  [
+   "jest",
+   "javascript"
+  ],
+  [
+   "jest",
+   "unit testing"
+  ]
+ ],
+ "jmeter": [
+  [
+   "jmeter",
+   "load testing"
+  ],
+  [
+   "jmeter",
+   "load testing",
+   "performance testing"
+  ]
+ ],
+ "jpa": [
+  [
+   "jpa",
+   "java"
+  ],
+  [
+   "jpa",
+   "java",
+   "object-oriented programming"
+  ],
+  [
+   "jpa",
+   "orm"
+  ]
+ ],
+ "junit": [
+  [
+   "junit",
+   "java"
+  ],
+  [
+   "junit",
+   "java",
+   "object-oriented programming"
+  ],
+  [
+   "junit",
+   "unit testing"
+  ]
+ ],
+ "kafka": [
+  [
+   "kafka",
+   "message queues"
+  ]
+ ],
+ "keras": [
+  [
+   "keras",
+   "deep learning"
+  ],
+  [
+   "keras",
+   "deep learning",
+   "machine learning"
+  ]
+ ],
+ "kubernetes": [
+  [
+   "kubernetes",
+   "containerization"
+  ]
+ ],
+ "lambda": [
+  [
+   "lambda",
+   "aws"
+  ],
+  [
+   "lambda",
+   "aws",
+   "cloud computing"
+  ],
+  [
+   "lambda",
+   "serverless"
+  ]
+ ],
+ "laravel": [
+  [
+   "laravel",
+   "php"
+  ]
+ ],
+ "load testing": [
+  [
+   "load testing",
+   "performance testing"
+  ]
+ ],
+ "mariadb": [
+  [
+   "mariadb",
+   "relational database"
+  ],
+  [
+   "mariadb",
+   "sql"
+  ]
+ ],
+ "maven": [
+  [
+   "maven",
+   "java"
+  ]
+ ],
+ "mongodb": [
+  [
+   "mongodb",
+   "nosql"
+  ]
+ ],
+ "mysql": [
+  [
+   "mysql",
+   "relational database"
+  ],
+  [
+   "mysql",
+   "sql"
+  ]
+ ],
+ "nestjs": [
+  [
+   "nestjs",
+   "node.js"
+  ],
+  [
+   "nestjs",
+   "node.js",
+   "javascript"
+  ],
+  [
+   "nestjs",
+   "typescript"
+  ],
+  [
+   "nestjs",
+   "typescript",
+   "javascript"
+  ]
+ ],
+ "next.js": [
+  [
+   "next.js",
+   "react"
+  ],
+  [
+   "next.js",
+   "react",
+   "front end development"
+  ],
+  [
+   "next.js",
+   "react",
+   "javascript"
+  ]
+ ],
+ "node.js": [
+  [
+   "node.js",
+   "javascript"
+  ]
+ ],
+ "numpy": [
+  [
+   "numpy",
+   "python"
+  ]
+ ],
+ "nuxt.js": [
+  [
+   "nuxt.js",
+   "vue.js"
+  ],
+  [
+   "nuxt.js",
+   "vue.js",
+   "front end development"
+  ],
+  [
+   "nuxt.js",
+   "vue.js",
+   "javascript"
+  ]
+ ],
+ "openshift": [
+  [
+   "openshift",
+   "kubernetes"
+  ],
+  [
+   "openshift",
+   "kubernetes",
+   "containerization"
+  ]
+ ],
+ "pandas": [
+  [
+   "pandas",
+   "python"
+  ]
+ ],
+ "playwright": [
+  [
+   "playwright",
+   "test automation"
+  ]
+ ],
+ "postgresql": [
+  [
+   "postgresql",
+   "relational database"
+  ],
+  [
+   "postgresql",
+   "sql"
+  ]
+ ],
+ "power bi": [
+  [
+   "power bi",
+   "data visualization"
+  ]
+ ],
+ "prometheus": [
+  [
+   "prometheus",
+   "monitoring"
+  ]
+ ],
+ "pulumi": [
+  [
+   "pulumi",
+   "infrastructure as code"
+  ]
+ ],
+ "puppet": [
+  [
+   "puppet",
+   "configuration management"
+  ]
+ ],
+ "pytest": [
+  [
+   "pytest",
+   "python"
+  ],
+  [
+   "pytest",
+   "unit testing"
+  ]
+ ],
+ "pytorch": [
+  [
+   "pytorch",
+   "deep learning"
+  ],
+  [
+   "pytorch",
+   "deep learning",
+   "machine learning"
+  ]
+ ],
+ "rds": [
+  [
+   "rds",
+   "aws"
+  ],
+  [
+   "rds",
+   "aws",
+   "cloud computing"
+  ],
+  [
+   "rds",
+   "relational database"
+  ]
+ ],
+ "react": [
+  [
+   "react",
+   "front end development"
+  ],
+  [
+   "react",
+   "javascript"
+  ]
+ ],
+ "react native": [
+  [
+   "react native",
+   "mobile development"
+  ],
+  [
+   "react native",
+   "react"
+  ]
+ ],
+ "redis": [
+  [
+   "redis",
+   "nosql"
+  ]
+ ],
+ "redux": [
+  [
+   "redux",
+   "javascript"
+  ]
+ ],
+ "rest api": [
+  [
+   "rest api",
+   "api design"
+  ]
+ ],
+ "ruby on rails": [
+  [
+   "ruby on rails",
+   "ruby"
+  ]
+ ],
+ "s3": [
+  [
+   "s3",
+   "aws"
+  ],
+  [
+   "s3",
+   "aws",
+   "cloud computing"
+  ]
+ ],
+ "sass": [
+  [
+   "sass",
+   "css"
+  ]
+ ],
+ "scikit-learn": [
+  [
+   "scikit-learn",
+   "machine learning"
+  ],
+  [
+   "scikit-learn",
+   "python"
+  ]
+ ],
+ "selenium": [
+  [
+   "selenium",
+   "test automation"
+  ]
+ ],
+ "snowflake": [
+  [
+   "snowflake",
+   "sql"
+  ]
+ ],
+ "spring": [
+  [
+   "spring",
+   "java"
+  ],
+  [
+   "spring",
+   "java",
+   "object-oriented programming"
+  ]
+ ],
+ "spring boot": [
+  [
+   "spring boot",
+   "back end development"
+  ],
+  [
+   "spring boot",
+   "spring"
+  ],
+  [
+   "spring boot",
+   "spring",
+   "java"
+  ]
+ ],
+ "sql server": [
+  [
+   "sql server",
+   "relational database"
+  ],
+  [
+   "sql server",
+   "sql"
+  ]
+ ],
+ "sqlite": [
+  [
+   "sqlite",
+   "relational database"
+  ],
+  [
+   "sqlite",
+   "sql"
+  ]
+ ],
+ "svelte": [
+  [
+   "svelte",
+   "javascript"
+  ]
+ ],
+ "swift": [
+  [
+   "swift",
+   "ios"
+  ]
+ ],
+ "tableau": [
+  [
+   "tableau",
+   "data visualization"
+  ]
+ ],
+ "tailwind css": [
+  [
+   "tailwind css",
+   "css"
+  ]
+ ],
+ "tensorflow": [
+  [
+   "tensorflow",
+   "deep learning"
+  ],
+  [
+   "tensorflow",
+   "deep learning",
+   "machine learning"
+  ]
+ ],
+ "terraform": [
+  [
+   "terraform",
+   "infrastructure as code"
+  ]
+ ],
+ "test-driven development": [
+  [
+   "test-driven development",
+   "unit testing"
+  ]
+ ],
+ "testng": [
+  [
+   "testng",
+   "unit testing"
+  ]
+ ],
+ "typescript": [
+  [
+   "typescript",
+   "javascript"
+  ]
+ ],
+ "vue.js": [
+  [
+   "vue.js",
+   "front end development"
+  ],
+  [
+   "vue.js",
+   "javascript"
+  ]
+ ]
+}

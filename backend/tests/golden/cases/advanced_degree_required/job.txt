@@ -1,0 +1,13 @@
+Research Scientist
+
+Wayne Data Sciences seeks a Research Scientist for our modeling group.
+
+Responsibilities
+- Develop machine learning models in Python and evaluate them with statistics.
+- Extract and prepare data with SQL.
+- Communicate findings to technical and non-technical audiences.
+
+Requirements
+- Master's degree required in statistics, computer science or a related field. PhD preferred.
+- 4+ years of experience in applied machine learning.
+- Strong Python, statistics and communication skills.

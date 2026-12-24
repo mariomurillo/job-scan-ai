@@ -1,0 +1,842 @@
+[
+ {
+  "canonical": "communication",
+  "display": "Communication",
+  "aliases": [
+   "communication",
+   "communication skills",
+   "communicate",
+   "communicating",
+   "effective communication"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "written communication",
+  "display": "Written Communication",
+  "aliases": [
+   "written communication",
+   "written communication skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "verbal communication",
+  "display": "Verbal Communication",
+  "aliases": [
+   "verbal communication",
+   "oral communication",
+   "verbal communication skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "leadership",
+  "display": "Leadership",
+  "aliases": [
+   "leadership",
+   "leadership skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "team leadership",
+  "display": "Team Leadership",
+  "aliases": [
+   "team leadership",
+   "team lead",
+   "leading teams"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "teamwork",
+  "display": "Teamwork",
+  "aliases": [
+   "teamwork",
+   "team player",
+   "work in a team",
+   "collaborative"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "collaboration",
+  "display": "Collaboration",
+  "aliases": [
+   "collaboration",
+   "collaborate",
+   "collaborating",
+   "cross-functional collaboration"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "problem solving",
+  "display": "Problem Solving",
+  "aliases": [
+   "problem solving",
+   "problem-solving",
+   "problem solver",
+   "solve problems"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "critical thinking",
+  "display": "Critical Thinking",
+  "aliases": [
+   "critical thinking"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "analytical skills",
+  "display": "Analytical Skills",
+  "aliases": [
+   "analytical skills",
+   "analytical thinking"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "creativity",
+  "display": "Creativity",
+  "aliases": [
+   "creativity",
+   "creative thinking"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "innovation",
+  "display": "Innovation",
+  "aliases": [
+   "innovation",
+   "innovative",
+   "innovate"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "adaptability",
+  "display": "Adaptability",
+  "aliases": [
+   "adaptability",
+   "adaptable",
+   "flexibility"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "time management",
+  "display": "Time Management",
+  "aliases": [
+   "time management"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "organization",
+  "display": "Organization",
+  "aliases": [
+   "organization",
+   "organizational skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "attention to detail",
+  "display": "Attention to Detail",
+  "aliases": [
+   "attention to detail",
+   "detail-oriented",
+   "detail oriented"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "prioritization",
+  "display": "Prioritization",
+  "aliases": [
+   "prioritization",
+   "prioritize",
+   "prioritizing"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "multitasking",
+  "display": "Multitasking",
+  "aliases": [
+   "multitasking"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "decision making",
+  "display": "Decision Making",
+  "aliases": [
+   "decision making",
+   "decision-making",
+   "make decisions"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "strategic thinking",
+  "display": "Strategic Thinking",
+  "aliases": [
+   "strategic thinking"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "initiative",
+  "display": "Initiative",
+  "aliases": [
+   "initiative",
+   "self-starter",
+   "proactive"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "self-motivated",
+  "display": "Self-Motivated",
+  "aliases": [
+   "self-motivated",
+   "self-motivation",
+   "motivated"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "independence",
+  "display": "Independence",
+  "aliases": [
+   "independence",
+   "work independently",
+   "self-directed"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "accountability",
+  "display": "Accountability",
+  "aliases": [
+   "accountability",
+   "accountable"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "reliability",
+  "display": "Reliability",
+  "aliases": [
+   "reliability",
+   "reliable",
+   "dependable"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "integrity",
+  "display": "Integrity",
+  "aliases": [
+   "integrity",
+   "honesty"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "professionalism",
+  "display": "Professionalism",
+  "aliases": [
+   "professionalism"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "work ethic",
+  "display": "Work Ethic",
+  "aliases": [
+   "work ethic"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "interpersonal skills",
+  "display": "Interpersonal Skills",
+  "aliases": [
+   "interpersonal skills",
+   "interpersonal"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "relationship building",
+  "display": "Relationship Building",
+  "aliases": [
+   "relationship building",
+   "build relationships"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "customer focus",
+  "display": "Customer Focus",
+  "aliases": [
+   "customer focus",
+   "customer-focused",
+   "customer oriented"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "empathy",
+  "display": "Empathy",
+  "aliases": [
+   "empathy",
+   "empathetic"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "active listening",
+  "display": "Active Listening",
+  "aliases": [
+   "active listening",
+   "listening skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "emotional intelligence",
+  "display": "Emotional Intelligence",
+  "aliases": [
+   "emotional intelligence"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "conflict management",
+  "display": "Conflict Management",
+  "aliases": [
+   "conflict management"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "negotiation skills",
+  "display": "Negotiation Skills",
+  "aliases": [
+   "negotiation skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "persuasion",
+  "display": "Persuasion",
+  "aliases": [
+   "persuasion",
+   "persuasive"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "presentation skills soft",
+  "display": "Presentation Skills Soft",
+  "aliases": [
+   "presentation skills soft"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "mentorship",
+  "display": "Mentorship",
+  "aliases": [
+   "mentorship",
+   "mentor"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "coaching skills",
+  "display": "Coaching Skills",
+  "aliases": [
+   "coaching skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "delegation",
+  "display": "Delegation",
+  "aliases": [
+   "delegation"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "motivating others",
+  "display": "Motivating Others",
+  "aliases": [
+   "motivating others",
+   "motivate"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "team building",
+  "display": "Team Building",
+  "aliases": [
+   "team building"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "cultural awareness",
+  "display": "Cultural Awareness",
+  "aliases": [
+   "cultural awareness",
+   "cultural competence"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "diversity awareness",
+  "display": "Diversity Awareness",
+  "aliases": [
+   "diversity awareness"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "resilience",
+  "display": "Resilience",
+  "aliases": [
+   "resilience"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "stress management",
+  "display": "Stress Management",
+  "aliases": [
+   "stress management",
+   "work under pressure",
+   "perform under pressure"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "patience",
+  "display": "Patience",
+  "aliases": [
+   "patience"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "positive attitude",
+  "display": "Positive Attitude",
+  "aliases": [
+   "positive attitude"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "enthusiasm",
+  "display": "Enthusiasm",
+  "aliases": [
+   "enthusiasm"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "curiosity",
+  "display": "Curiosity",
+  "aliases": [
+   "curiosity",
+   "curious"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "continuous learning",
+  "display": "Continuous Learning",
+  "aliases": [
+   "continuous learning",
+   "lifelong learning",
+   "willingness to learn",
+   "quick learner",
+   "fast learner"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "growth mindset",
+  "display": "Growth Mindset",
+  "aliases": [
+   "growth mindset"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "resourcefulness",
+  "display": "Resourcefulness",
+  "aliases": [
+   "resourcefulness"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "results-oriented",
+  "display": "Results-Oriented",
+  "aliases": [
+   "results-oriented",
+   "results oriented",
+   "results-driven",
+   "result-driven"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "goal-oriented",
+  "display": "Goal-Oriented",
+  "aliases": [
+   "goal-oriented",
+   "goal oriented"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "ownership",
+  "display": "Ownership",
+  "aliases": [
+   "ownership",
+   "take ownership"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "commitment",
+  "display": "Commitment",
+  "aliases": [
+   "commitment to excellence",
+   "strong commitment",
+   "committed to"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "judgment",
+  "display": "Judgment",
+  "aliases": [
+   "sound judgment",
+   "good judgment",
+   "judgment skills",
+   "strong judgment"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "diplomacy",
+  "display": "Diplomacy",
+  "aliases": [
+   "diplomacy"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "open-mindedness",
+  "display": "Open-Mindedness",
+  "aliases": [
+   "open-mindedness",
+   "open-minded"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "sense of urgency",
+  "display": "Sense of Urgency",
+  "aliases": [
+   "sense of urgency"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "planning skills",
+  "display": "Planning Skills",
+  "aliases": [
+   "planning skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "research skills",
+  "display": "Research Skills",
+  "aliases": [
+   "research skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "learning agility",
+  "display": "Learning Agility",
+  "aliases": [
+   "learning agility"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "customer orientation",
+  "display": "Customer Orientation",
+  "aliases": [
+   "customer orientation"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "service orientation",
+  "display": "Service Orientation",
+  "aliases": [
+   "service orientation"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "entrepreneurial",
+  "display": "Entrepreneurial",
+  "aliases": [
+   "entrepreneurial",
+   "entrepreneurship"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "vision",
+  "display": "Vision",
+  "aliases": [
+   "visionary"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "influence without authority",
+  "display": "Influence Without Authority",
+  "aliases": [
+   "influence without authority"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "stakeholder communication",
+  "display": "Stakeholder Communication",
+  "aliases": [
+   "stakeholder communication"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "facilitation",
+  "display": "Facilitation",
+  "aliases": [
+   "facilitation"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "storytelling skills",
+  "display": "Storytelling Skills",
+  "aliases": [
+   "storytelling skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "collaborative problem solving",
+  "display": "Collaborative Problem Solving",
+  "aliases": [
+   "collaborative problem solving"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "work-life balance",
+  "display": "Work-Life Balance",
+  "aliases": [
+   "work-life balance"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "fast-paced environment",
+  "display": "Fast-Paced Environment",
+  "aliases": [
+   "fast-paced environment",
+   "fast paced"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "self-awareness",
+  "display": "Self-Awareness",
+  "aliases": [
+   "self-awareness"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "teamwork skills",
+  "display": "Teamwork Skills",
+  "aliases": [
+   "teamwork skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "people management",
+  "display": "People Management",
+  "aliases": [
+   "people management",
+   "managing people",
+   "manage teams"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "supervision",
+  "display": "Supervision",
+  "aliases": [
+   "supervision",
+   "supervisory"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "decisiveness",
+  "display": "Decisiveness",
+  "aliases": [
+   "decisiveness"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "quick thinking",
+  "display": "Quick Thinking",
+  "aliases": [
+   "quick thinking"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "troubleshooting skills",
+  "display": "Troubleshooting Skills",
+  "aliases": [
+   "troubleshooting skills"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "mediation",
+  "display": "Mediation",
+  "aliases": [
+   "mediation"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ },
+ {
+  "canonical": "inclusivity",
+  "display": "Inclusivity",
+  "aliases": [
+   "inclusivity"
+  ],
+  "case_sensitive_aliases": [],
+  "group": "soft"
+ }
+]

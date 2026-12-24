@@ -1,0 +1,23 @@
+{
+  "match_rate_range": [
+    60,
+    100
+  ],
+  "band": "high",
+  "must_match": [
+    "python",
+    "sql",
+    "machine learning"
+  ],
+  "must_miss": [],
+  "checks": {
+    "searchability.education_match": "warn"
+  },
+  "applicable_components": [
+    "hard_skills",
+    "job_title",
+    "education",
+    "soft_skills",
+    "other_keywords"
+  ]
+}

@@ -1,0 +1,168 @@
+"""HTTP schemas of the rewrite API (plan 16e). Kept apart from api_schemas.py (deviation)."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.rewrite.types import LengthInfo, PagesInfo, PageSize, ReportItem, ScoreEstimate
+from app.schemas import (
+    Change,
+    DraftItem,
+    Gap,
+    ImpliedSkill,
+    SourceSpan,
+    TrustReport,
+    UserFact,
+    UserLocation,
+)
+
+
+class RewriteOptionsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reorder_bullets: bool = True
+    compose_summary: bool = True
+    align_terms: bool = True  # accepted for contract compatibility; the engine has no such step
+    condense: bool = False  # legacy alias of fit_length
+    fit_length: bool = True  # word range + two-page fit; every drop is reviewable
+    drop_irrelevant: bool = False  # accepted; no-op (condense covers dropping)
+    surface_implied: bool = True
+    allow_likely: bool = False
+    page_size: PageSize = "A4"
+
+
+class RewriteCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    options: RewriteOptionsIn = Field(default_factory=RewriteOptionsIn)
+    use_llm: bool = False
+    copy_facts_from: str | None = None  # another draft of the same resume (plan 16c2)
+
+
+class DecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    change_id: str
+    decision: Literal["accepted", "rejected"]
+
+
+class RewritePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decisions: list[DecisionIn] = Field(default_factory=list)
+    accept_all: bool = False
+    reject_all: bool = False
+
+
+class EmptyBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SpanOut(BaseModel):
+    id: str
+    start: int
+    end: int
+    kind: str
+
+
+class SourceOut(BaseModel):
+    text: str
+    spans: list[SpanOut]
+
+
+class GapOut(Gap):
+    fact_eligible: bool = False
+
+
+class FactsLimit(BaseModel):
+    current: int
+    default: int
+    hard_max: int
+
+
+class FactsLimitIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_facts: int
+
+
+class RewriteOut(BaseModel):
+    id: str
+    scan_id: str
+    status: Literal["draft", "applied"]
+    engine: str
+    created_at: datetime
+    updated_at: datetime
+    source: SourceOut
+    items: list[DraftItem]
+    changes: list[Change]
+    dropped: list[str]
+    gaps: list[GapOut]
+    implied: list[ImpliedSkill]
+    user_facts: list[UserFact] = Field(default_factory=list)
+    facts_limit: FactsLimit = Field(
+        default_factory=lambda: FactsLimit(current=10, default=10, hard_max=50)
+    )
+    user_location: UserLocation | None = None
+    location_needed: bool = False  # no address in the resume and none confirmed yet
+    location_options: list[str] = Field(default_factory=list)  # countries for the <select>
+    implications_version: str
+    estimate: ScoreEstimate
+    length: LengthInfo | None = None
+    pages: PagesInfo | None = None
+    report_items: list[ReportItem] = Field(default_factory=list)
+    preview_text: str
+    trust: TrustReport
+    warnings: list[str] = Field(default_factory=list)
+    llm_rejected_edits: int = 0
+    applied_scan_id: str | None = None
+    applied_resume_id: str | None = None
+
+
+class RewriteSummary(BaseModel):
+    id: str
+    scan_id: str
+    status: str
+    engine: str
+    created_at: datetime
+    updated_at: datetime
+    before: int
+    after_accepted: int
+    after_all: int
+    pending: int
+    applied_scan_id: str | None = None
+
+
+class RewriteList(BaseModel):
+    items: list[RewriteSummary]
+
+
+class LlmEligibility(BaseModel):
+    available: bool
+    provider: str
+    is_remote: bool
+    resume_consent: bool
+    needs_resume_consent: bool = False
+    local_provider: str | None = None
+    reason: str | None = None
+
+
+class EligibilityOut(BaseModel):
+    eligible: bool
+    trust: TrustReport
+    llm: LlmEligibility
+
+
+class ApplyOut(BaseModel):
+    scan_id: str
+    resume_id: str
+    match_rate: int
+
+
+def span_out(sp: SourceSpan) -> SpanOut:
+    return SpanOut(id=sp.id, start=sp.start, end=sp.end, kind=sp.kind)
+
+
+class FactsOut(BaseModel):
+    items: list[UserFact]

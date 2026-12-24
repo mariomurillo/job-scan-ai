@@ -1,0 +1,136 @@
+{
+  "id": "5b0c7f0e-3d1b-4a52-9a7e-0f6f6f1d2c11",
+  "created_at": "2026-01-31T12:00:00Z",
+  "parent_scan_id": null,
+  "resume_id": "a1e9...",
+  "job_title": "Senior Data Analyst",
+  "company": "Acme",
+  "status": "saved",
+  "match_rate": 62,
+  "band": "medium",
+  "score_breakdown": {
+    "components": [
+      {
+        "key": "hard_skills",
+        "weight": 0.5,
+        "score": 0.58,
+        "applicable": true
+      },
+      {
+        "key": "job_title",
+        "weight": 0.15,
+        "score": 0.0,
+        "applicable": true
+      },
+      {
+        "key": "education",
+        "weight": 0.1,
+        "score": 1.0,
+        "applicable": true
+      },
+      {
+        "key": "soft_skills",
+        "weight": 0.15,
+        "score": 0.75,
+        "applicable": true
+      },
+      {
+        "key": "other_keywords",
+        "weight": 0.1,
+        "score": 0.6,
+        "applicable": true
+      }
+    ],
+    "engine_version": "1.1.0",
+    "taxonomy_version": "2026.12-1"
+  },
+  "skills": [
+    {
+      "canonical": "sql",
+      "display": "SQL",
+      "category": "hard",
+      "jd_count": 4,
+      "resume_count": 2,
+      "matched": true,
+      "match_type": "exact",
+      "resume_spans": [
+        [
+          880,
+          883
+        ],
+        [
+          1502,
+          1505
+        ]
+      ],
+      "jd_spans": [
+        [
+          120,
+          123
+        ],
+        [
+          410,
+          413
+        ],
+        [
+          733,
+          736
+        ],
+        [
+          901,
+          904
+        ]
+      ],
+      "importance": 1.0,
+      "excluded": false,
+      "credit": 1.0
+    }
+  ],
+  "checks": [
+    {
+      "id": "searchability.job_title_match",
+      "group": "searchability",
+      "title": "Job title match",
+      "status": "fail",
+      "message": "The job title \"Senior Data Analyst\" was not found in your resume.",
+      "recommendation": "Add the exact job title to your summary or headline.",
+      "details": {
+        "job_title": "Senior Data Analyst",
+        "found": false
+      },
+      "affects_score": true
+    }
+  ],
+  "group_summary": [
+    {
+      "group": "searchability",
+      "total": 9,
+      "issues": 2
+    },
+    {
+      "group": "hard_skills",
+      "total": 14,
+      "issues": 6
+    },
+    {
+      "group": "soft_skills",
+      "total": 4,
+      "issues": 1
+    },
+    {
+      "group": "recruiter",
+      "total": 5,
+      "issues": 1
+    },
+    {
+      "group": "formatting",
+      "total": 7,
+      "issues": 0
+    }
+  ],
+  "resume_text": "Jane Doe\n...",
+  "job_text": "Senior Data Analyst\n...",
+  "resume_source_type": "pdf",
+  "excluded_skills": [],
+  "warnings": []
+}

@@ -1,0 +1,22 @@
+{
+  "match_rate_range": [
+    60,
+    100
+  ],
+  "band": "high",
+  "must_match": [
+    "sql",
+    "excel"
+  ],
+  "must_miss": [],
+  "checks": {
+    "formatting.header_footer": "fail",
+    "searchability.contact_email": "pass"
+  },
+  "applicable_components": [
+    "hard_skills",
+    "job_title",
+    "education",
+    "soft_skills"
+  ]
+}

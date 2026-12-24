@@ -1,0 +1,58 @@
+{
+  "source_type": "pdf",
+  "filename": "jane_doe_resume.pdf",
+  "text": "Jane Doe\njane@example.com | +1 555 010 2030\n\nSUMMARY\n...",
+  "page_count": 2,
+  "word_count": 612,
+  "sections": [
+    {
+      "kind": "contact",
+      "heading": null,
+      "start": 0,
+      "end": 44
+    },
+    {
+      "kind": "summary",
+      "heading": "SUMMARY",
+      "start": 46,
+      "end": 310
+    },
+    {
+      "kind": "experience",
+      "heading": "Work Experience",
+      "start": 312,
+      "end": 2100
+    }
+  ],
+  "contact": {
+    "emails": [
+      "jane@example.com"
+    ],
+    "phones": [
+      "+1 555 010 2030"
+    ],
+    "urls": [
+      "https://linkedin.com/in/janedoe"
+    ],
+    "linkedin_url": "https://linkedin.com/in/janedoe",
+    "has_address": true,
+    "address_text": "Austin, TX"
+  },
+  "layout": {
+    "fonts": [
+      {
+        "name": "Calibri",
+        "size": 11.0,
+        "char_share": 0.92
+      }
+    ],
+    "table_count": 0,
+    "image_count": 0,
+    "column_count": 1,
+    "has_header_footer_text": false,
+    "contact_in_header_footer": false,
+    "has_text_boxes": false,
+    "extractable_ratio": 1.0
+  },
+  "warnings": []
+}

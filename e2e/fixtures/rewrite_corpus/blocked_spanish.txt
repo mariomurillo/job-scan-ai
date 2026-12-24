@@ -1,0 +1,19 @@
+Alex Prueba
+alex.prueba@example.com | Madrid
+
+SUMMARY
+Ingeniero de software con diez años de experiencia en el desarrollo de servicios para bancos y comercios, con foco en la calidad y en la comunicación con los equipos de producto.
+
+EXPERIENCE
+Ingeniero Senior, Sistemas Orbita, 2015 - Present
+- Desarrollé servicios de pagos que redujeron la latencia de las operaciones en un treinta por ciento para los clientes de la empresa.
+- Dirigí un equipo de cinco personas y colaboré con las áreas de producto y de seguridad durante todos los proyectos del año.
+- Escribí pruebas automáticas y documentación para que los nuevos compañeros pudieran trabajar con el código desde el primer día.
+Desarrollador, Taller Lumen, 2010 - 2014
+- Migré una aplicación antigua a contenedores y mejoré los tiempos de entrega de las versiones que se publicaban cada semana.
+
+EDUCATION
+Ingeniería Informática, Universidad del Rio, 2009
+
+SKILLS
+Python, SQL, Docker

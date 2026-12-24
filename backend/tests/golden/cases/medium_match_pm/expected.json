@@ -1,0 +1,26 @@
+{
+  "match_rate_range": [
+    45,
+    70
+  ],
+  "band": "medium",
+  "must_match": [
+    "jira",
+    "agile",
+    "sql"
+  ],
+  "must_miss": [
+    "figma",
+    "tableau"
+  ],
+  "checks": {
+    "searchability.job_title_match": "warn"
+  },
+  "applicable_components": [
+    "hard_skills",
+    "job_title",
+    "education",
+    "soft_skills",
+    "other_keywords"
+  ]
+}

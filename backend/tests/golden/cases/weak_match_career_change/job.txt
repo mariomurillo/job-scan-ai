@@ -1,0 +1,15 @@
+Backend Software Engineer
+
+Globex Systems is looking for a Backend Software Engineer to build scalable services.
+
+Responsibilities
+- Design and build REST APIs in Java and Spring Boot.
+- Deploy services with Docker and Kubernetes on AWS.
+- Model data in PostgreSQL and Redis; write unit tests.
+- Participate in code reviews and CI/CD pipelines with Jenkins.
+
+Requirements
+- 4+ years of backend development experience.
+- Strong Java, microservices and SQL skills.
+- Experience with AWS, Docker, Kubernetes and Git.
+- Bachelor's degree in computer science or equivalent.

@@ -1,0 +1,74 @@
+{
+  "text": "Senior Data Analyst\nWe are looking for ...",
+  "job_title": "Senior Data Analyst",
+  "job_title_source": "user",
+  "company": "Acme",
+  "skills": [
+    {
+      "canonical": "sql",
+      "display": "SQL",
+      "category": "hard",
+      "aliases": [
+        "sql",
+        "structured query language"
+      ],
+      "jd_count": 4,
+      "jd_spans": [
+        [
+          120,
+          123
+        ],
+        [
+          410,
+          413
+        ],
+        [
+          733,
+          736
+        ],
+        [
+          901,
+          904
+        ]
+      ],
+      "importance": 1.0,
+      "in_required_section": true
+    },
+    {
+      "canonical": "communication",
+      "display": "Communication",
+      "category": "soft",
+      "aliases": [
+        "communication",
+        "communication skills",
+        "communicate"
+      ],
+      "jd_count": 2,
+      "jd_spans": [
+        [
+          300,
+          313
+        ],
+        [
+          650,
+          661
+        ]
+      ],
+      "importance": 0.75,
+      "in_required_section": false
+    }
+  ],
+  "education": {
+    "required_level": "master",
+    "evidence": "Master's degree in Statistics",
+    "fields": [
+      "statistics"
+    ]
+  },
+  "seniority": {
+    "level": "senior",
+    "min_years": 5,
+    "evidence": "5+ years of experience"
+  },
+  "warnings": []
+}

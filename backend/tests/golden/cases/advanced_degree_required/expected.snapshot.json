@@ -1,0 +1,53 @@
+{
+  "band": "high",
+  "checks": {
+    "recruiter.job_level_match": "pass",
+    "recruiter.measurable_results": "warn",
+    "recruiter.resume_tone": "pass",
+    "recruiter.web_presence": "fail",
+    "recruiter.word_count": "fail",
+    "searchability.contact_address": "pass",
+    "searchability.contact_email": "pass",
+    "searchability.contact_phone": "pass",
+    "searchability.date_formatting": "warn",
+    "searchability.education_match": "warn",
+    "searchability.file_type": "info",
+    "searchability.job_title_match": "pass",
+    "searchability.section_headings": "pass",
+    "searchability.summary": "pass"
+  },
+  "components": {
+    "education": [
+      0.5,
+      true
+    ],
+    "hard_skills": [
+      0.8488,
+      true
+    ],
+    "job_title": [
+      1.0,
+      true
+    ],
+    "other_keywords": [
+      1.0,
+      true
+    ],
+    "soft_skills": [
+      0.875,
+      true
+    ]
+  },
+  "match_rate": 86,
+  "matched": [
+    "communication",
+    "machine learning",
+    "model",
+    "python",
+    "sql",
+    "statistical analysis"
+  ],
+  "missing": [
+    "data science"
+  ]
+}

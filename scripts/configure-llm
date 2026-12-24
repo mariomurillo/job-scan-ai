@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Put LLM provider API keys into .env (stdlib only). Never prints or accepts a key as an argument."""
+import argparse
+import getpass
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# (id, label, env var or None, default model, console URL). Mirrors backend/app/llm/registry.py;
+# backend/tests/scripts/test_configure_llm.py fails if the two drift.
+PROVIDERS = [
+    ("ollama", "Ollama (local)", None, "llama3.2", None),
+    ("gemini", "Google Gemini", "RESUMATCH_GEMINI_API_KEY", "gemini-3.5-flash-lite", "https://aistudio.google.com/apikey"),
+    ("anthropic", "Anthropic Claude", "RESUMATCH_ANTHROPIC_API_KEY", "claude-haiku-5-5", "https://console.anthropic.com/settings/keys"),
+    ("openai", "OpenAI", "RESUMATCH_OPENAI_API_KEY", "gpt-6-luna", "https://platform.openai.com/api-keys"),
+    ("openrouter", "OpenRouter", "RESUMATCH_OPENROUTER_API_KEY", None, "https://openrouter.ai/keys"),
+    ("mistral", "Mistral AI", "RESUMATCH_MISTRAL_API_KEY", "mistral-small-latest", "https://console.mistral.ai/api-keys"),
+    ("groq", "Groq", "RESUMATCH_GROQ_API_KEY", "openai/gpt-oss-20b", "https://console.groq.com/keys"),
+    ("deepseek", "DeepSeek", "RESUMATCH_DEEPSEEK_API_KEY", "deepseek-flash", "https://platform.deepseek.com/api_keys"),
+    ("xai", "xAI Grok", "RESUMATCH_XAI_API_KEY", "grok-4.20-0309-non-reasoning", "https://console.x.ai"),
+    ("azure_openai", "Azure OpenAI", "RESUMATCH_AZURE_OPENAI_API_KEY", None, None),
+    ("openai_compatible", "OpenAI-compatible", "RESUMATCH_COMPAT_API_KEY", None, None),
+]
+KEY_RE = re.compile(r"^[A-Za-z0-9._~+/=-]{8,400}$")
+MODEL_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
+RESTART = "Restart the app to apply: `make dev`, or `docker compose up -d` for Docker."
+
+
+class CliError(Exception):
+    pass
+
+
+class QuietParser(argparse.ArgumentParser):
+    def error(self, message):  # never echo arguments: one may be a pasted key
+        raise CliError("Invalid arguments. Run with --help. (Keys are never passed as arguments.)")
+
+
+def by_id(pid):
+    for p in PROVIDERS:
+        if p[0] == pid:
+            return p
+    raise CliError("Unknown provider. Use --list to see valid ids.")
+
+
+def _pattern(var):
+    return re.compile(r"^\s*(export\s+)?" + re.escape(var) + r"\s*=")
+
+
+def read_lines(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read().splitlines(keepends=True)
+
+
+def get_value(lines, var):
+    pat = _pattern(var)
+    for ln in lines:
+        if pat.match(ln):
+            return ln.split("=", 1)[1].strip()
+    return None
+
+
+def is_set(lines, var):
+    return bool(get_value(lines, var))
+
+
+def apply_changes(lines, changes):
+    """changes: {var: value or None (remove)}. Keeps all other lines and their order."""
+    out = list(lines)
+    for var, value in changes.items():
+        pat, done, res = _pattern(var), False, []
+        for ln in out:
+            if pat.match(ln):
+                if value is not None and not done:
+                    res.append(f"{var}={value}\n")
+                done = True
+                continue
+            res.append(ln)
+        if value is not None and not done:
+            if res and not res[-1].endswith("\n"):
+                res[-1] += "\n"
+            res.append(f"{var}={value}\n")
+        out = res
+    return out
+
+
+def check_target(path):
+    if os.path.islink(path):
+        raise CliError("Refusing to write: the env file is a symbolic link.")
+    d = os.path.dirname(os.path.abspath(path)) or "."
+    try:
+        r = subprocess.run(["git", "ls-files", "--error-unmatch", os.path.basename(path)],
+                           cwd=d, capture_output=True, check=False)
+        if r.returncode == 0:
+            raise CliError("Refusing to write: the env file is tracked by git.")
+    except OSError:
+        pass
+
+
+def write_atomic(path, lines):
+    d = os.path.dirname(os.path.abspath(path))
+    tmp = os.path.join(d, f".{os.path.basename(path)}.tmp{os.getpid()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write("".join(lines))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def load_for_write(path):
+    check_target(path)
+    if not os.path.exists(path):
+        example = os.path.join(os.path.dirname(os.path.abspath(path)), ".env.example")
+        return read_lines(example), True
+    mode = os.stat(path).st_mode & 0o777
+    if mode != 0o600:
+        print(f"Note: .env had mode {mode:o}; it will be tightened to 600.")
+    return read_lines(path), False
+
+
+def cmd_list():
+    for pid, label, var, model, url in PROVIDERS:
+        print(f"{pid:18} {label}")
+        print(f"{'':18} key: {var or 'none needed'}  console: {url or '-'}")
+    return 0
+
+
+def cmd_status(path):
+    lines = read_lines(path)
+    if not os.path.exists(path):
+        print(f"{path} does not exist yet. Run scripts/configure-llm to create it.")
+    else:
+        mode = os.stat(path).st_mode & 0o777
+        if mode != 0o600:
+            print(f"WARNING: {path} has mode {mode:o}; expected 600 (chmod 600).")
+    gi = os.path.join(os.path.dirname(os.path.abspath(path)), ".gitignore")
+    if not any(ln.strip() in (".env", "/.env") for ln in read_lines(gi)):
+        print("WARNING: .env is not listed in .gitignore.")
+    print(f"{'provider':18} {'variable':32} configured")
+    for pid, _label, var, _m, _u in PROVIDERS:
+        state = "n/a" if var is None else ("yes" if is_set(lines, var) else "no")
+        print(f"{pid:18} {(var or '-'):32} {state}")
+    return 0
+
+
+def ask(prompt, stdin_ok=True):
+    if not sys.stdin.isatty():
+        raise CliError("Interactive input needs a terminal. Use --stdin with --provider to pipe a key.")
+    return input(prompt).strip()
+
+
+def choose_provider(path, given):
+    if given:
+        return by_id(given)
+    lines = read_lines(path)
+    for i, (_pid, label, var, _m, _u) in enumerate(PROVIDERS, 1):
+        st = "no key needed" if var is None else ("configured" if is_set(lines, var) else "not set")
+        print(f"  {i:2}. {label} [{st}]")
+    raw = ask("Provider number: ")
+    if not raw.isdigit() or not 1 <= int(raw) <= len(PROVIDERS):
+        raise CliError("Invalid choice.")
+    return PROVIDERS[int(raw) - 1]
+
+
+def read_key(use_stdin):
+    if use_stdin:
+        key = sys.stdin.readline().strip()
+    elif sys.stdin.isatty():
+        key = getpass.getpass("API key (input hidden): ").strip()
+    else:
+        raise CliError("No terminal available. Pipe the key with --stdin (e.g. pass show x | scripts/configure-llm --provider gemini --stdin).")
+    if not KEY_RE.match(key):
+        raise CliError("Invalid key format (8-400 chars of A-Z a-z 0-9 . _ ~ + / = -; no spaces, quotes or #).")
+    return key
+
+
+def active_changes(prov, interactive):
+    """Opt-in: pin provider/model through env. Locks those fields in the Settings page."""
+    if not interactive:
+        return {}
+    pid, label, _var, default_model, _u = prov
+    if ask(f"Also make {label} the active provider via environment? This locks the provider "
+           "in the Settings page. [y/N]: ").lower() not in ("y", "yes"):
+        print("OK. Pick the provider in the Settings page.")
+        return {}
+    changes = {"RESUMATCH_LLM_PROVIDER": pid}
+    model = ask(f"Model (Enter = {default_model or 'choose in Settings'}; setting it locks the field): ")
+    if model:
+        if not MODEL_RE.match(model):
+            raise CliError("Invalid model name.")
+        changes["RESUMATCH_LLM_MODEL"] = model
+    print(f"Privacy: with {label}, the job description text is sent to that provider.")
+    if ask("Type 'yes' to consent (writes RESUMATCH_LLM_REMOTE_CONSENT=1): ") == "yes":
+        changes["RESUMATCH_LLM_REMOTE_CONSENT"] = "1"
+    return changes
+
+
+def run(args):
+    path = os.path.abspath(args.env_file)
+    if args.list:
+        return cmd_list()
+    if args.status:
+        return cmd_status(path)
+    prov = choose_provider(path, args.provider) if not (args.stdin and not args.provider) else None
+    if prov is None:
+        raise CliError("--stdin needs --provider.")
+    pid, label, var, _m, url = prov
+    if var is None:
+        print(f"{label} needs no API key. Select it in the Settings page.")
+        return 0
+    lines, created = load_for_write(path)
+    if args.remove:
+        write_atomic(path, apply_changes(lines, {var: None}))
+        print(f"Removed {var} from .env. {RESTART}")
+        return 0
+    if url and not args.stdin:
+        print(f"Get a key at: {url}")
+    if is_set(lines, var) and not args.stdin:
+        if ask("A key is already set. Replace it? [y/N]: ").lower() not in ("y", "yes"):
+            print("Unchanged.")
+            return 0
+    key = read_key(args.stdin)
+    changes = {var: key}
+    changes.update(active_changes(prov, not args.stdin))
+    write_atomic(path, apply_changes(lines, changes))
+    tail = f" (ends in ...{key[-4:]})" if len(key) >= 12 else ""
+    print(f"Saved {var}{tail} to {os.path.basename(path)} (mode 600). {RESTART}")
+    return 0
+
+
+def main(argv=None):
+    p = QuietParser(description="Configure LLM API keys in .env (keys are never passed as arguments).")
+    p.add_argument("--status", action="store_true", help="show which keys are configured")
+    p.add_argument("--list", action="store_true", help="list providers and where to get a key")
+    p.add_argument("--remove", action="store_true", help="remove the key line (with --provider)")
+    p.add_argument("--stdin", action="store_true", help="read the key from stdin (needs --provider)")
+    p.add_argument("--provider", help="provider id (see --list)")
+    p.add_argument("--env-file", default=os.path.join(ROOT, ".env"))
+    try:
+        return run(p.parse_args(argv))
+    except CliError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    except (KeyboardInterrupt, EOFError):
+        print("\nCancelled.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

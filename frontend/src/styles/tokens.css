@@ -1,0 +1,29 @@
+:root {
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #1b1f24;
+  --color-muted: #5b6470;
+  --color-primary: #2456d6;
+  --color-pass: #1a7f4b;
+  --color-warn: #a15c00;
+  --color-fail: #c62828;
+  --color-info: #5b6470;
+  --color-border: #d5d9e0;
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Plan 09: scan status colors (status is always also shown as text). */
+:root {
+  --status-saved: #5b6470;
+  --status-applied: #2456d6;
+  --status-interviewing: #7b3fb8;
+  --status-offer: #1a7f4b;
+  --status-rejected: #c62828;
+}

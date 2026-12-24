@@ -1,0 +1,59 @@
+{
+  "band": "high",
+  "checks": {
+    "recruiter.job_level_match": "pass",
+    "recruiter.measurable_results": "warn",
+    "recruiter.resume_tone": "pass",
+    "recruiter.web_presence": "pass",
+    "recruiter.word_count": "fail",
+    "searchability.contact_address": "pass",
+    "searchability.contact_email": "pass",
+    "searchability.contact_phone": "pass",
+    "searchability.date_formatting": "warn",
+    "searchability.education_match": "pass",
+    "searchability.file_type": "info",
+    "searchability.job_title_match": "pass",
+    "searchability.section_headings": "pass",
+    "searchability.summary": "pass"
+  },
+  "components": {
+    "education": [
+      1.0,
+      true
+    ],
+    "hard_skills": [
+      0.8806,
+      true
+    ],
+    "job_title": [
+      1.0,
+      true
+    ],
+    "other_keywords": [
+      0.875,
+      true
+    ],
+    "soft_skills": [
+      1.0,
+      true
+    ]
+  },
+  "match_rate": 93,
+  "matched": [
+    "a/b testing",
+    "communication",
+    "dashboards",
+    "data analysis",
+    "excel",
+    "insight",
+    "leadership",
+    "problem solving",
+    "python",
+    "sql",
+    "statistical analysis",
+    "tableau"
+  ],
+  "missing": [
+    "snowflake"
+  ]
+}

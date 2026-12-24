@@ -1,0 +1,104 @@
+{
+ "levels": {
+  "doctorate": {
+   "patterns": [
+    "ph\\.?d\\.?",
+    "doctorate",
+    "doctoral"
+   ],
+   "short": []
+  },
+  "master": {
+   "patterns": [
+    "master'?s?",
+    "mba",
+    "m\\.?eng\\.?",
+    "m\\.\\s?sc?\\.?",
+    "m\\.\\s?b\\.\\s?a\\.?",
+    "m\\.?tech\\.?"
+   ],
+   "short": [
+    "MS",
+    "MSc",
+    "M.S.",
+    "MA"
+   ]
+  },
+  "bachelor": {
+   "patterns": [
+    "bachelor'?s?",
+    "undergraduate degree",
+    "college degree",
+    "university degree",
+    "b\\.\\s?sc?\\.?",
+    "engineer'?s degree",
+    "licentiate",
+    "licenciatura",
+    "b\\.?eng\\.?",
+    "b\\.\\s?b\\.\\s?a\\.?",
+    "bba",
+    "b\\.?tech\\.?",
+    "b\\.?com\\.?"
+   ],
+   "short": [
+    "BS",
+    "BSc",
+    "BA",
+    "B.S.",
+    "B.A."
+   ]
+  },
+  "associate": {
+   "patterns": [
+    "associate'?s? degree",
+    "associate degree",
+    "diploma"
+   ],
+   "short": []
+  }
+ },
+ "fields": [
+  "computer science",
+  "information technology",
+  "information systems",
+  "software engineering",
+  "computer engineering",
+  "electrical engineering",
+  "mechanical engineering",
+  "civil engineering",
+  "chemical engineering",
+  "industrial engineering",
+  "engineering",
+  "mathematics",
+  "statistics",
+  "data science",
+  "physics",
+  "chemistry",
+  "biology",
+  "economics",
+  "finance",
+  "accounting",
+  "business administration",
+  "business",
+  "marketing",
+  "management",
+  "human resources",
+  "communications",
+  "journalism",
+  "psychology",
+  "sociology",
+  "education",
+  "nursing",
+  "public health",
+  "healthcare administration",
+  "law",
+  "design",
+  "graphic design",
+  "supply chain",
+  "operations research",
+  "analytics",
+  "cybersecurity",
+  "science",
+  "english"
+ ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "searchability.job_title_match",
+  "group": "searchability",
+  "title": "Job title match",
+  "status": "fail",
+  "message": "The job title \"Senior Data Analyst\" was not found in your resume.",
+  "recommendation": "Add the exact job title to your summary or headline.",
+  "details": {
+    "job_title": "Senior Data Analyst",
+    "found": false
+  },
+  "affects_score": true
+}

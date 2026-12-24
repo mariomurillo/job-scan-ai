@@ -1,0 +1,16 @@
+Data Analyst
+
+Fabrikam Insights is hiring a Data Analyst to join our analytics team.
+
+Responsibilities
+- Write SQL queries and Python scripts for data analysis.
+- Build dashboards in Tableau and Excel for business stakeholders.
+- Apply statistics and A/B testing to evaluate experiments.
+- Communicate insights clearly to leadership and cross-functional teams.
+
+Requirements
+- 3+ years as a Data Analyst or similar role.
+- Strong SQL and Python skills; experience with Tableau.
+- Excellent communication and problem solving skills.
+- Bachelor's degree in statistics, mathematics or a related field.
+- Nice to have: Snowflake.

@@ -1,0 +1,23 @@
+{
+  "match_rate_range": [
+    0,
+    35
+  ],
+  "band": "low",
+  "must_match": [],
+  "must_miss": [
+    "java",
+    "docker",
+    "kubernetes",
+    "sql"
+  ],
+  "checks": {
+    "searchability.job_title_match": "fail",
+    "searchability.education_match": "info"
+  },
+  "applicable_components": [
+    "hard_skills",
+    "job_title",
+    "other_keywords"
+  ]
+}

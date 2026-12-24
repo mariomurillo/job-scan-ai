@@ -1,0 +1,61 @@
+{
+  "band": "high",
+  "checks": {
+    "formatting.columns": "warn",
+    "formatting.font_size": "pass",
+    "formatting.fonts": "pass",
+    "formatting.header_footer": "pass",
+    "formatting.images": "pass",
+    "formatting.page_count": "pass",
+    "formatting.tables": "warn",
+    "recruiter.job_level_match": "pass",
+    "recruiter.measurable_results": "warn",
+    "recruiter.resume_tone": "pass",
+    "recruiter.web_presence": "fail",
+    "recruiter.word_count": "warn",
+    "searchability.contact_address": "pass",
+    "searchability.contact_email": "pass",
+    "searchability.contact_phone": "pass",
+    "searchability.date_formatting": "warn",
+    "searchability.education_match": "pass",
+    "searchability.file_type": "pass",
+    "searchability.job_title_match": "pass",
+    "searchability.section_headings": "pass",
+    "searchability.summary": "fail"
+  },
+  "components": {
+    "education": [
+      1.0,
+      true
+    ],
+    "hard_skills": [
+      1.0,
+      true
+    ],
+    "job_title": [
+      1.0,
+      true
+    ],
+    "other_keywords": [
+      0.0,
+      false
+    ],
+    "soft_skills": [
+      0.425,
+      true
+    ]
+  },
+  "match_rate": 90,
+  "matched": [
+    "communication",
+    "data analysis",
+    "excel",
+    "python",
+    "sql",
+    "statistical analysis",
+    "tableau"
+  ],
+  "missing": [
+    "problem solving"
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "band": "high",
+  "checks": {
+    "formatting.columns": "pass",
+    "formatting.font_size": "pass",
+    "formatting.fonts": "pass",
+    "formatting.header_footer": "fail",
+    "formatting.images": "pass",
+    "formatting.page_count": "pass",
+    "formatting.tables": "pass",
+    "recruiter.job_level_match": "pass",
+    "recruiter.measurable_results": "warn",
+    "recruiter.resume_tone": "pass",
+    "recruiter.web_presence": "fail",
+    "recruiter.word_count": "fail",
+    "searchability.contact_address": "warn",
+    "searchability.contact_email": "pass",
+    "searchability.contact_phone": "pass",
+    "searchability.date_formatting": "warn",
+    "searchability.education_match": "pass",
+    "searchability.file_type": "pass",
+    "searchability.job_title_match": "pass",
+    "searchability.section_headings": "pass",
+    "searchability.summary": "warn"
+  },
+  "components": {
+    "education": [
+      1.0,
+      true
+    ],
+    "hard_skills": [
+      1.0,
+      true
+    ],
+    "job_title": [
+      1.0,
+      true
+    ],
+    "other_keywords": [
+      0.0,
+      false
+    ],
+    "soft_skills": [
+      1.0,
+      true
+    ]
+  },
+  "match_rate": 100,
+  "matched": [
+    "communication",
+    "data analysis",
+    "excel",
+    "sql",
+    "stakeholder management"
+  ],
+  "missing": []
+}

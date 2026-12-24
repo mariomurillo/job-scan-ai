@@ -1,0 +1,15 @@
+Senior Product Manager
+
+Hooli Platform is hiring a Senior Product Manager for our payments product.
+
+Responsibilities
+- Define product strategy and own the roadmap for payments.
+- Work with engineering, design and data teams in an agile process.
+- Use SQL and Tableau to analyze funnels and run A/B testing.
+- Manage stakeholders and communicate with executives.
+
+Requirements
+- 6+ years of product management experience, including fintech or payments.
+- Experience with Jira, Figma and A/B testing.
+- Strong communication, leadership and negotiation skills.
+- Bachelor's degree required.

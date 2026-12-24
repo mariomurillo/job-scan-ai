@@ -1,0 +1,18 @@
+Dr. Elena Petrova
+elena.petrova@example.com | (555) 010-3300 | Boston, MA
+
+SUMMARY
+Research scientist with a Bachelor of Science in Mathematics and six years of experience in applied machine learning and statistical modeling.
+
+EXPERIENCE
+Research Scientist, Stark Labs, 2019 - 2024
+- Built machine learning models in Python that improved forecast accuracy by 18%.
+- Applied statistics and regression analysis to clinical datasets.
+- Published four papers and presented at two conferences.
+- Collaborated with engineers to deploy models; wrote SQL for data extraction.
+
+EDUCATION
+B.S. Mathematics, Metro Institute of Technology, 2016
+
+SKILLS
+Python, machine learning, statistics, SQL, regression, communication, research

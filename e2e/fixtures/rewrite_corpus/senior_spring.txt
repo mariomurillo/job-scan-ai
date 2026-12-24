@@ -1,0 +1,21 @@
+Morgan Vale
+morgan.vale@example.com | (555) 010-2222 | Denver, CO
+
+SUMMARY
+Backend engineer with nine years of experience building payment services. Focused on reliability and clear APIs.
+
+EXPERIENCE
+Senior Backend Engineer, Orbit Systems, Jan 2019 - Present
+- Built services with Spring Boot and PostgreSQL that cut latency by 35% for 2M users.
+- Led a team of 5 engineers and mentored three juniors.
+- Introduced code review rules that reduced production incidents by 20%.
+Backend Developer, Lumen Works, 2014 - 2018
+- Migrated a monolith to Docker and Kubernetes in 6 months.
+- Wrote automated tests with pytest.
+
+EDUCATION
+B.S. Computer Science, Riverside University, 2013
+
+SKILLS
+Languages: Python, SQL, Go
+Tools: Docker, Kubernetes, Git, Spring Boot

@@ -1,0 +1,9 @@
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.pane { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-4); min-width: 0; }
+.tabs { display: none; gap: var(--space-2); margin-bottom: var(--space-2); }
+.announce { min-height: 1.4em; color: var(--color-muted); margin: var(--space-2) 0 0; }
+@media (max-width: 899px) {
+  .grid { grid-template-columns: 1fr; }
+  .tabs { display: flex; }
+  .pane[data-active="false"] { display: none; }
+}

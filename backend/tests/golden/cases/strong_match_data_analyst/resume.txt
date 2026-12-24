@@ -1,0 +1,23 @@
+Maria Lopez
+maria.lopez@example.com | (555) 010-4455 | Austin, TX
+linkedin.com/in/marialopez-example
+
+SUMMARY
+Data Analyst with six years of experience turning messy data into decisions. Strong in SQL, Python and Tableau, with excellent communication and stakeholder management.
+
+EXPERIENCE
+Data Analyst, Northwind Analytics, 2020 - 2024
+- Built SQL pipelines and Python scripts that reduced reporting time by 45%.
+- Designed Tableau dashboards used by 120 managers across 6 regions.
+- Ran A/B testing and statistics on pricing experiments, lifting revenue by 8%.
+- Presented insights to executives; collaborated with product and engineering teams.
+
+Junior Data Analyst, Contoso Retail, 2018 - 2020
+- Automated Excel reports with Python and cut manual work by 30%.
+- Wrote complex SQL queries on PostgreSQL for data analysis and forecasting.
+
+EDUCATION
+B.S. Statistics, State University, 2018
+
+SKILLS
+SQL, Python, Tableau, Excel, PostgreSQL, statistics, data analysis, communication, leadership, problem solving
