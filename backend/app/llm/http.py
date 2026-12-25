@@ -40,27 +40,42 @@ def _open(req: urllib.request.Request, timeout_s: float) -> tuple[int, bytes]:
 
 
 def _attempt(req: urllib.request.Request, timeout_s: float) -> dict[str, Any]:
+    import logging
+    logger = logging.getLogger("resumatch.llm.debug")
     try:
         status, body = _open(req, timeout_s)
+        logger.debug(f"[LLM DEBUG] HTTP response status: {status}, body length: {len(body)}")
+        if len(body) > 0 and len(body) < 200:
+            logger.debug(f"[LLM DEBUG] Short response body: {body}")
     except TimeoutError as exc:
+        logger.error(f"[LLM DEBUG] HTTP timeout: {exc}")
         raise ProviderError("timeout") from exc
     except urllib.error.URLError as exc:
+        logger.error(f"[LLM DEBUG] HTTP URLError: {exc}")
         if isinstance(exc.reason, TimeoutError):
             raise ProviderError("timeout") from exc
         raise ProviderError("unreachable") from exc
     except OSError as exc:
+        logger.error(f"[LLM DEBUG] HTTP OS error: {exc}")
         raise ProviderError("unreachable") from exc
     if 300 <= status < 400:
+        logger.warning(f"[LLM DEBUG] HTTP redirect status: {status}")
         raise ProviderError("invalid_response")
     if status >= 400:
+        logger.warning(f"[LLM DEBUG] HTTP error status: {status}")
         raise ProviderError(code_for_status(status))
     if len(body) > MAX_RESPONSE_BYTES:
+        logger.warning(f"[LLM DEBUG] Response too large: {len(body)} bytes")
         raise ProviderError("invalid_response")
     try:
         data = json.loads(body)
+        logger.debug(f"[LLM DEBUG] JSON parsed successfully, keys: {list(data.keys()) if isinstance(data, dict) else 'Not a dict'}")
+        return data
     except ValueError as exc:
+        logger.error(f"[LLM DEBUG] JSON parse error. Body preview: {body[:200] if body else 'Empty body'}. Error: {exc}")
         raise ProviderError("invalid_response") from exc
     if not isinstance(data, dict):
+        logger.error(f"[LLM DEBUG] Response is not a dict: {type(data)}")
         raise ProviderError("invalid_response")
     return data
 

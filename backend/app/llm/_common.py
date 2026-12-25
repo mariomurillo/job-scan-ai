@@ -103,10 +103,34 @@ class BaseAdapter:
         raise NotImplementedError
 
     def extract(self, job_text: str, timeout_s: float | None = None) -> list[ExtractedSkill]:
-        url, headers, body = self._request(build_prompt(job_text))
+        import logging
+        logger = logging.getLogger("resumatch.llm.debug")
+        prompt = build_prompt(job_text)
+        logger.info(f"[LLM DEBUG] Sending request to {self.name} with prompt length: {len(prompt)}")
+        url, headers, body = self._request(prompt)
         budget = budget_for(self.is_local) if timeout_s is None else timeout_s
-        data = http.post_json(url, headers, body, budget, provider=self.name)
-        return parse_skills(self._text(data))
+        logger.info(f"[LLM DEBUG] Request URL: {url}")
+        logger.debug(f"[LLM DEBUG] Request headers: {headers}")
+        logger.debug(f"[LLM DEBUG] Request body preview: {str(body)[:200]}...")
+        try:
+            data = http.post_json(url, headers, body, budget, provider=self.name)
+            logger.info(f"[LLM DEBUG] Response received, keys: {list(data.keys()) if isinstance(data, dict) else 'Not a dict'}")
+            if isinstance(data, dict) and "choices" in data:
+                choice = data["choices"][0] if data["choices"] else {}
+                message = choice.get("message", {})
+                content = message.get("content")
+                finish_reason = choice.get("finish_reason")
+                logger.info(f"[LLM DEBUG] Finish reason: {finish_reason}, Content type: {type(content)}, Content length: {len(content) if content else 0}")
+                if content is None:
+                    logger.warning(f"[LLM DEBUG] Content is None! Full response: {data}")
+            text_result = self._text(data)
+            logger.info(f"[LLM DEBUG] Text result length: {len(text_result) if text_result else 0}")
+            if text_result and len(text_result) < 100:
+                logger.warning(f"[LLM DEBUG] Short text result: {text_result}")
+            return parse_skills(text_result)
+        except Exception as e:
+            logger.error(f"[LLM DEBUG] Extract failed with error: {type(e).__name__}: {e}", exc_info=True)
+            raise
 
     def complete(
         self, prompt: str, timeout_s: float | None = None, *, schema: dict[str, Any] | None = None

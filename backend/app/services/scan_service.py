@@ -129,7 +129,9 @@ def _call_extractor(
     extractor: SkillExtractor, model: str, is_remote: bool, job_text: str
 ) -> tuple[dict[str, Any] | None, list[str]]:
     try:
+        logger.info(f"Calling LLM extractor: {extractor.name}, model: {model}, is_remote: {is_remote}")
         skills = extractor.extract(job_text, budget_for(not is_remote))
+        logger.info(f"LLM extraction succeeded, got {len(skills)} skills")
         record = {
             "provider": extractor.name,
             "model": model,
@@ -139,8 +141,8 @@ def _call_extractor(
     except ProviderError as exc:
         logger.warning("llm extractor failed provider=%s code=%s", extractor.name, exc.code)
         return None, ["llm_unavailable"]
-    except Exception:
-        logger.warning("llm extractor failed; continuing without it", exc_info=True)
+    except Exception as e:
+        logger.error(f"llm extractor failed with unexpected error: {type(e).__name__}: {e}", exc_info=True)
         return None, ["llm_unavailable"]
 
 
