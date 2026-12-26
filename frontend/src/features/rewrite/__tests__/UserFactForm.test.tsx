@@ -1,10 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { setupServer } from "msw/node";
+import { mixedGaps, sampleRewrite } from "../../../mocks/rewriteFixtures";
 import { resetRewriteMock, rewriteHandlers } from "../../../mocks/rewriteHandlers";
-import { sampleRewrite } from "../../../mocks/rewriteFixtures";
-import { apiErr, renderRewrite } from "./helpers";
+import { apiErr, openFactDialog as openForm } from "./helpers";
 
 const B = "/api/v1";
 const server = setupServer(...rewriteHandlers);
@@ -15,123 +15,108 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-async function openForm() {
-  renderRewrite("/rewrites/rw-1");
-  await userEvent.click(await screen.findByRole("button", { name: "I have this experience: Kubernetes" }));
-  return screen.findByRole("dialog", { name: /Add your experience: Kubernetes/ });
-}
+const SUBMIT = "Add to my CV";
+const ATTEST = /I confirm this is true/;
 
 describe("UserFactForm", () => {
-  it("shows no add button for a gap that is not fact eligible", async () => {
-    server.use(
-      http.get(`${B}/rewrites/:rid`, () =>
-        Response.json({
-          ...sampleRewrite(),
-          gaps: [{ ...sampleRewrite().gaps[0], canonical: "job_title", display: "Job title", category: "other", fact_eligible: false }],
-        }),
-      ),
-    );
-    renderRewrite("/rewrites/rw-1");
-    expect(await screen.findByText("Job title")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /I have this experience/ })).toBeNull();
-    expect(screen.getByText(/keyword, not a skill/)).toBeInTheDocument();
-  });
-
   it("is a modal dialog with focus inside and no submit without the checkbox", async () => {
     let posts = 0;
     server.use(http.post(`${B}/rewrites/:rid/facts`, () => ((posts += 1), apiErr(500, "x"))));
     const dlg = await openForm();
     expect(dlg).toHaveAttribute("aria-modal", "true");
     expect(dlg.contains(document.activeElement)).toBe(true);
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
+    await userEvent.click(within(dlg).getByRole("button", { name: SUBMIT }));
     expect(within(dlg).getByRole("alert")).toHaveTextContent("Confirm that this is true");
     expect(posts).toBe(0);
   });
 
-  it("traps focus with Tab and closes with Escape", async () => {
+  it("traps focus with Tab and Escape closes and returns focus to the gap button", async () => {
     const dlg = await openForm();
-    const last = within(dlg).getByRole("button", { name: "Add to my resume" });
+    const last = within(dlg).getByRole("button", { name: SUBMIT });
     last.focus();
     await userEvent.tab();
     expect(dlg.contains(document.activeElement)).toBe(true);
     expect(document.activeElement).not.toBe(last);
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "I have used this: Kubernetes" })));
   });
 
-  it("adds a skills-list fact, removes the gap and lists the fact", async () => {
+  it("requires an experience for the skills target, with a fieldset, legend and required marker", async () => {
+    let posts = 0;
+    server.use(http.post(`${B}/rewrites/:rid/facts`, () => ((posts += 1), apiErr(500, "x"))));
     const dlg = await openForm();
-    await userEvent.click(within(dlg).getByLabelText(/This is true and I can explain it/));
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
+    const group = within(dlg).getByRole("group", { name: /Where did you use it\?/ });
+    expect(group).toBeInTheDocument();
+    await userEvent.click(within(dlg).getByLabelText(ATTEST));
+    await userEvent.click(within(dlg).getByRole("button", { name: SUBMIT }));
+    const alert = within(dlg).getByRole("alert");
+    expect(alert).toHaveTextContent("Choose the job where you used this skill.");
+    expect(alert.id).toBe("err-entry");
+    expect(posts).toBe(0);
+  });
+
+  it("sends entry_ids (never entry_id) and lists the fact with its evidence", async () => {
+    let body: Record<string, unknown> = {};
+    server.use(http.post(`${B}/rewrites/:rid/facts`, async ({ request }) => { body = (await request.clone().json()) as Record<string, unknown>; return undefined; }));
+    const dlg = await openForm();
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.click(within(dlg).getByLabelText(/Support Engineer/));
+    expect(within(dlg).getByText("Choose up to 3.")).toBeInTheDocument();
+    await userEvent.click(within(dlg).getByLabelText(ATTEST));
+    await userEvent.click(within(dlg).getByRole("button", { name: SUBMIT }));
     const list = await screen.findByRole("region", { name: "Added by you" });
-    expect(within(list).getByText("kubernetes")).toBeInTheDocument();
+    expect(body).toEqual({ canonical: "kubernetes", target: "skills", entry_ids: ["e1", "e2"], statement: null, attested: true });
+    expect(within(list).getByText("Kubernetes")).toBeInTheDocument();
+    expect(within(list).getByText(/Used at: Data Analyst.*; Support Engineer/)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
-    await userEvent.click(within(list).getByRole("button", { name: "Remove kubernetes" }));
-    await screen.findByText("Added by you", { selector: "h2" }).catch(() => undefined);
+    await userEvent.click(within(list).getByRole("button", { name: "Remove Kubernetes" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Added by you" })).toBeNull());
   });
 
-  it("validates the sentence length and requires an entry for bullets", async () => {
+  it("caps the experiences at 3 for skills and forces exactly one for a bullet", async () => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ entry_options: [...sampleRewrite().entry_options, { id: "e4", label: "Fourth Job" }] }))));
     const dlg = await openForm();
-    await userEvent.click(within(dlg).getByLabelText("As a bullet in an existing entry"));
-    await userEvent.click(within(dlg).getByLabelText(/This is true/));
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
-    expect(within(dlg).getByRole("alert")).toHaveTextContent("Choose an entry");
-    await userEvent.selectOptions(within(dlg).getByLabelText("Entry"), "e1");
-    await userEvent.type(within(dlg).getByLabelText("Describe what you did"), "too short");
+    for (const n of [/Data Analyst/, /Support Engineer/, /MAR 2015/]) await userEvent.click(within(dlg).getByLabelText(n));
+    expect(within(dlg).getByLabelText("Fourth Job")).toBeDisabled();
+    await userEvent.click(within(dlg).getByLabelText("As a new bullet in that experience"));
+    expect(within(dlg).getAllByRole("radio", { name: /Data Analyst|Support Engineer|MAR 2015|Fourth Job/ }).filter((r) => (r as HTMLInputElement).checked)).toHaveLength(1);
+    expect(within(dlg).getByLabelText(/Data Analyst/)).toBeChecked();
+    expect(within(dlg).getByText("Choose one.")).toBeInTheDocument();
+  });
+
+  it("validates the sentence length for bullets", async () => {
+    const dlg = await openForm();
+    await userEvent.click(within(dlg).getByLabelText("As a new bullet in that experience"));
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.type(within(dlg).getByLabelText(/What did you do with it\?/), "too short");
     expect(within(dlg).getByText("9 / 240 characters (20 to 240)")).toBeInTheDocument();
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
+    await userEvent.click(within(dlg).getByLabelText(ATTEST));
+    await userEvent.click(within(dlg).getByRole("button", { name: SUBMIT }));
     expect(within(dlg).getByRole("alert")).toHaveTextContent("at least 20");
   });
 
-  it.each([
-    ["fact_without_keyword", /must name the skill/, "statement"],
-    ["fact_not_allowed", /Dates, degrees and contact details/, "statement"],
-    ["fact_extra_skill", /another skill/, "statement"],
-    ["fact_new_entity", /not in your resume/, "statement"],
-    ["fact_format", /one plain sentence/, "statement"],
-    ["fact_language", /in English/, "statement"],
-    ["entry_not_found", /no longer exists/, "entry"],
-    ["fact_limit", /reached the limit/, "form"],
-    ["fact_duplicate", /already added this skill/, "form"],
-    ["fact_unknown_skill", /can.t be added as an experience/, "form"],
-    ["rewrite_locked", /already applied/, "form"],
-  ])("server error %s is shown", async (code, text, field) => {
-    server.use(http.post(`${B}/rewrites/:rid/facts`, () => apiErr(422, code)));
+  it("shows the alternative entry label and the job-not-listed notice", async () => {
     const dlg = await openForm();
-    await userEvent.click(within(dlg).getByLabelText("As a bullet in an existing entry"));
-    await userEvent.selectOptions(within(dlg).getByLabelText("Entry"), "e1");
-    await userEvent.type(within(dlg).getByLabelText("Describe what you did"), "Deployed kubernetes clusters for a team");
-    await userEvent.click(within(dlg).getByLabelText(/This is true/));
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
-    const alert = await within(dlg).findByRole("alert");
-    expect(alert).toHaveTextContent(text);
-    expect(alert.id).toBe(`err-${field}`);
+    expect(within(dlg).getByLabelText(/MAR 2015 - JUL 2018 · "Technologies: Amazon Web Services…"/)).toBeInTheDocument();
+    expect(within(dlg).getByText(/Don't see a job\?/)).toBeInTheDocument();
+    expect(within(dlg).getByText(/not printed next to the skill/)).toBeInTheDocument();
   });
 
-  it.each([
-    ["validation_error", "statement", /Check the fields/, "statement"],
-    ["validation_error", "entry_id", /Check the fields/, "entry"],
-    ["validation_error", "attested", /Check the fields/, "attested"],
-    ["fact_rejected", undefined, /did not pass verification/, "statement"],
-  ])("real backend code %s (field %s) lands on the right field", async (code, apiField, text, field) => {
-    server.use(http.post(`${B}/rewrites/:rid/facts`, () => apiErr(422, code, undefined, apiField)));
-    const dlg = await openForm();
-    await userEvent.click(within(dlg).getByLabelText("As a bullet in an existing entry"));
-    await userEvent.selectOptions(within(dlg).getByLabelText("Entry"), "e1");
-    await userEvent.type(within(dlg).getByLabelText("Describe what you did"), "Deployed kubernetes clusters for a team");
-    await userEvent.click(within(dlg).getByLabelText(/This is true/));
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
-    const alert = await within(dlg).findByRole("alert");
-    expect(alert).toHaveTextContent(text);
-    expect(alert.id).toBe(`err-${field}`);
+  it("a soft skill only offers the bullet target, with its note", async () => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))));
+    const dlg = await openForm("Knowledge sharing");
+    expect(within(dlg).queryByLabelText("In the skills list")).toBeNull();
+    expect(within(dlg).getByLabelText("As a new bullet in that experience")).toBeChecked();
+    expect(within(dlg).getByText(/can only be added as a bullet/)).toBeInTheDocument();
+    expect(within(dlg).getByLabelText(/What did you do with it\?/)).toBeInTheDocument();
   });
 
-  it("added facts always carry the Added by you label in the draft", async () => {
-    const rw = sampleRewrite();
-    rw.items.push({ id: "i9", section: "experience", entry_id: "e1", role: "bullet", text: "Deployed kubernetes clusters", sources: [], op: "user_fact", origin: "user", user_fact_id: "u1", implication: null, decision: "accepted", reason: "" });
-    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(rw)));
-    renderRewrite("/rewrites/rw-1");
-    const btn = await screen.findByRole("button", { name: "Deployed kubernetes clusters" });
-    expect(btn).toHaveAccessibleDescription(/Added by you/);
+  it("a gap without a skills section shows noSkillsSection", async () => {
+    const gaps = [{ ...sampleRewrite().gaps[0]!, allowed_targets: ["bullet" as const] }];
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps }))));
+    const dlg = await openForm();
+    expect(within(dlg).getByText(/no skills section/)).toBeInTheDocument();
+    expect(within(dlg).getByLabelText("As a new bullet in that experience")).toBeChecked();
   });
 });

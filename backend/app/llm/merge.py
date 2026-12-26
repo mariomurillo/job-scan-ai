@@ -12,9 +12,12 @@ MAX_ADDED = 30
 MIN_LEN, MAX_LEN = 2, 40
 
 
-def _spans(text: str, name: str) -> list[tuple[int, int]]:
+def spans(text: str, name: str) -> list[tuple[int, int]]:
     pat = re.compile(r"(?<!\w)" + re.escape(name) + r"(?!\w)", re.IGNORECASE)
     return [(m.start(), m.end()) for m in pat.finditer(text)]
+
+
+_spans = spans  # backwards-compatible alias
 
 
 def _find_other(job: JobAnalysis, key: str) -> JobSkill | None:
@@ -44,19 +47,19 @@ def merge_llm_skills(job: JobAnalysis, extracted: list[ExtractedSkill]) -> JobAn
             continue
         if key in seen or added >= MAX_ADDED:
             continue
-        spans = _spans(job.text, name)
-        if not spans:
+        found = spans(job.text, name)
+        if not found:
             continue
-        req = any(s <= p < e for p in (sp[0] for sp in spans) for s, e in sec.required)
+        req = any(s <= p < e for p in (sp[0] for sp in found) for s, e in sec.required)
         job.skills.append(
             JobSkill(
                 canonical=key,
                 display=name,
                 category=item.category,
                 aliases=[key],
-                jd_count=len(spans),
-                jd_spans=spans,
-                importance=_importance(len(spans), req, sec.detected),
+                jd_count=len(found),
+                jd_spans=found,
+                importance=_importance(len(found), req, sec.detected),
                 in_required_section=req,
             )
         )

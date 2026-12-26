@@ -11,11 +11,30 @@ from app.errors import AppError
 from app.nlp.implications import get_implications
 from app.nlp.taxonomy import load_taxonomy
 from app.parsing import parse_resume
+from app.rewrite import config
+from app.rewrite.confirmable import allowed_targets, job_skill
+from app.rewrite.entry_fp import entry_options
 from app.rewrite.types import LengthInfo, PagesInfo, RewriteOptions, ScoreEstimate
 from app.rewrite.user_facts import DEFAULT_MAX_FACTS, HARD_MAX_FACTS
 from app.rewrite.user_location import country_options
-from app.rewrite_api_schemas import FactsLimit, GapOut, RewriteOut, SourceOut, span_out
-from app.schemas import ResumeDraft, ResumeModel, TrustReport, UserFact, UserLocation
+from app.rewrite_api_schemas import (
+    EntryOption,
+    FactsLimit,
+    GapOut,
+    RewriteOut,
+    SourceOut,
+    UserFactOut,
+    span_out,
+)
+from app.schemas import (
+    Gap,
+    JobAnalysis,
+    ResumeDraft,
+    ResumeModel,
+    TrustReport,
+    UserFact,
+    UserLocation,
+)
 from app.scoring.weights import ENGINE_VERSION
 
 
@@ -66,6 +85,21 @@ def _location(row: Rewrite) -> UserLocation | None:
         return None
 
 
+def _load_facts(raw: str | None) -> list[UserFact]:
+    """Tolerant read of the stored facts: a damaged row never breaks the draft (plan 18f)."""
+    try:
+        data = json.loads(raw or "[]")
+    except ValueError:
+        return []
+    out: list[UserFact] = []
+    for item in data[:HARD_MAX_FACTS] if isinstance(data, list) else []:
+        try:
+            out.append(UserFact.model_validate(item))
+        except ValueError:
+            continue
+    return out
+
+
 def load(row: Rewrite) -> Loaded:
     meta = json.loads(row.options_json)
     return Loaded(
@@ -78,7 +112,7 @@ def load(row: Rewrite) -> Loaded:
         warnings=list(meta.get("warnings", [])),
         source_text=meta.get("source_text", ""),
         llm_rejected=int(meta.get("llm_rejected_edits", 0)),
-        facts=[UserFact.model_validate(f) for f in json.loads(row.user_facts_json or "[]")],
+        facts=_load_facts(row.user_facts_json),
         location=_location(row),
         has_address=meta.get("has_address"),
         length=LengthInfo.model_validate(meta["length"]) if meta.get("length") else None,
@@ -86,12 +120,13 @@ def load(row: Rewrite) -> Loaded:
     )
 
 
-def outdated_warnings(row: Rewrite) -> list[str]:
+def outdated_warnings(row: Rewrite, model: ResumeModel | None = None) -> list[str]:
     eng, tax, imp = current_versions()
     out: list[str] = []
     if row.implications_version != imp:
         out.append("implications_outdated")
-    if row.engine_version != eng or row.taxonomy_version != tax:
+    old_model = model is not None and model.model_version < config.MODEL_VERSION
+    if row.engine_version != eng or row.taxonomy_version != tax or old_model:
         out.append("rewrite_outdated")
     return out
 
@@ -105,10 +140,18 @@ def location_needed(ld: Loaded) -> bool:
     return not has
 
 
-def to_out(ld: Loaded, preview: str) -> RewriteOut:
+def _gap_out(g: Gap, job: JobAnalysis, ld: Loaded, confirmed: set[str]) -> GapOut:
+    targets = allowed_targets(g.canonical, job, ld.draft, ld.model, confirmed)
+    sk = job_skill(job, g.canonical)
+    return GapOut(
+        **g.model_dump(), fact_eligible=bool(targets), allowed_targets=targets,
+        required=bool(sk and sk.in_required_section),
+    )  # fmt: skip
+
+
+def to_out(ld: Loaded, preview: str, job: JobAnalysis) -> RewriteOut:
     row, d = ld.row, ld.draft
     confirmed = {f.canonical for f in ld.facts}
-    eligible = {c for c in load_taxonomy().skills if c not in confirmed}
     return RewriteOut(
         id=row.id,
         scan_id=row.scan_id,
@@ -120,9 +163,10 @@ def to_out(ld: Loaded, preview: str) -> RewriteOut:
         items=d.items,
         changes=d.changes,
         dropped=d.dropped,
-        gaps=[GapOut(**g.model_dump(), fact_eligible=g.canonical in eligible) for g in d.gaps],
+        gaps=[_gap_out(g, job, ld, confirmed) for g in d.gaps],
         implied=d.implied,
-        user_facts=ld.facts,
+        user_facts=[UserFactOut.of(f) for f in ld.facts],
+        entry_options=[EntryOption(id=i, label=lb) for i, lb in entry_options(ld.model)],
         facts_limit=FactsLimit(
             current=row.max_facts, default=DEFAULT_MAX_FACTS, hard_max=HARD_MAX_FACTS
         ),
@@ -135,7 +179,7 @@ def to_out(ld: Loaded, preview: str) -> RewriteOut:
         pages=ld.pages,
         preview_text=preview,
         trust=ld.trust,
-        warnings=[*ld.warnings, *outdated_warnings(row)],
+        warnings=[*ld.warnings, *outdated_warnings(row, ld.model)],
         llm_rejected_edits=ld.llm_rejected,
         applied_scan_id=row.applied_scan_id,
         applied_resume_id=row.applied_resume_id,

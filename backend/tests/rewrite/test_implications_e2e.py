@@ -51,7 +51,8 @@ def test_user_fact_for_an_implied_skill_is_not_doubled(tmp_path: Path) -> None:
     sid = scan_case(c, BY_ID["senior_spring_text"])
     rw = create(c, sid)
     r = c.post(f"{P}/rewrites/{rw['id']}/facts",
-               json={"canonical": "java", "target": "skills", "attested": True})  # fmt: skip
+               json={"canonical": "java", "target": "skills", "entry_ids": ["e1"],
+                     "attested": True})  # fmt: skip
     assert r.status_code == 201, r.text
     out = decide(c, rw["id"], accept_all=True)
     assert [f["canonical"] for f in out["user_facts"]] == ["java"]

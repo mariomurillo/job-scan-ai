@@ -3,11 +3,13 @@
 import hashlib
 import re
 
-from app.rewrite.entries import build_entries
+from app.rewrite import config
+from app.rewrite.entries import add_entry, build_entries
 from app.rewrite.facts import extract_facts
 from app.rewrite.lines import iter_lines, split_sentences
+from app.rewrite.promote import Zone, find_promotions
 from app.rewrite.spans import SpanBuilder, bullet_prefix
-from app.schemas import ParsedDocument, ResumeModel, Section, SpanId
+from app.schemas import ExperienceEntry, ParsedDocument, ResumeModel, Section, SpanId
 from app.schemas.rewrite import SpanKind
 
 _CONTACT_SIGNAL = re.compile(r"@|https?://|www\.|linkedin|github\.com|\d", re.I)
@@ -103,16 +105,18 @@ def _plain_lines(b: SpanBuilder, start: int, end: int, si: int, kind: SpanKind) 
     return out
 
 
-def _fill(b: SpanBuilder, model: ResumeModel, si: int, sec: Section) -> None:
-    start, end = _body_start(b.text, sec), sec.end
-    if sec.heading is not None:
-        b.add(sec.start, start, "heading", si)
+def _fill_range(
+    b: SpanBuilder, model: ResumeModel, si: int, sec: Section, start: int, end: int
+) -> None:
+    if start >= end:
+        return
     if sec.kind == "contact":
         model.header += _header(b, start, end, si)
     elif sec.kind == "summary":
         model.summary += _summary(b, start, end, si)
     elif sec.kind == "experience":
-        entries, loose = build_entries(b, start, end, si)
+        first = sum(1 for e in model.experience if not e.promoted) + 1
+        entries, loose = build_entries(b, start, end, si, first_n=first)
         model.experience += entries
         model.unassigned += loose
     elif sec.kind == "skills":
@@ -128,13 +132,70 @@ def _fill(b: SpanBuilder, model: ResumeModel, si: int, sec: Section) -> None:
         model.other.append((sec.heading or "", ids))
 
 
+def _entry_ids(e: ExperienceEntry) -> list[SpanId]:
+    own = [e.title, e.company, e.dates, e.location]
+    return [x for x in own if x] + e.other + e.bullets
+
+
+def _fill_zone(b: SpanBuilder, model: ResumeModel, si: int, zone: Zone) -> list[SpanId]:
+    """Promoted blocks of one zone; returns the ids of the remaining lines."""
+    rest: list[SpanId] = []
+    cursor = zone.start
+    for blk in zone.blocks:
+        lines = list(blk.header) + list(blk.body)
+        rest += _plain_lines(b, cursor, lines[0][0], si, "other_line")
+        eid = f"p{sum(1 for e in model.experience if e.promoted) + 1}"
+        entry = add_entry(b, eid, list(blk.header), list(blk.body), si, promoted=True)
+        model.experience.append(entry)
+        for sid in _entry_ids(entry):
+            model.section_overrides[sid] = "experience"
+        cursor = lines[-1][1]
+    rest += _plain_lines(b, cursor, zone.end, si, "other_line")
+    return rest
+
+
+def _fill(b: SpanBuilder, model: ResumeModel, si: int, sec: Section, zones: list[Zone]) -> None:
+    start, end = _body_start(b.text, sec), sec.end
+    sec_head = b.add(sec.start, start, "heading", si) if sec.heading is not None else None
+    if not zones:
+        _fill_range(b, model, si, sec, start, end)
+        return
+    cursor = start
+    for z in zones:
+        if z.heading is None:  # Z1: the whole body of an unknown-heading section
+            ids = _fill_zone(b, model, si, z)
+            if sec_head and not ids:  # nothing but jobs: the heading becomes Experience (D3)
+                model.section_overrides[sec_head] = "experience"
+            model.other.append((sec.heading or "", ids))
+            cursor = end
+            continue
+        _fill_range(b, model, si, sec, cursor, z.heading[0])
+        hid = b.add(z.heading[0], z.heading[1], "heading", si)
+        ids = _fill_zone(b, model, si, z)
+        if hid:
+            model.section_overrides[hid] = "other" if ids else "experience"
+        for sid in ids:
+            model.section_overrides[sid] = "other"
+        model.other.append((b.text[z.heading[0] : z.heading[1]].strip(), ids))
+        cursor = z.end
+    _fill_range(b, model, si, sec, cursor, end)
+
+
+def _position(model: ResumeModel, e: ExperienceEntry) -> int:
+    starts = [model.spans[x].start for x in _entry_ids(e) if x in model.spans]
+    return min(starts) if starts else len(model.source_sha256) * 10**9
+
+
 def build_resume_model(doc: ParsedDocument) -> ResumeModel:
     text = doc.text
     b = SpanBuilder(text)
     model = ResumeModel(source_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest())
     sections = doc.sections or [Section(kind="other", heading=None, start=0, end=len(text))]
+    promo = find_promotions(doc)
     for si, sec in enumerate(sections):
-        _fill(b, model, si, sec)
+        _fill(b, model, si, sec, [z for z in promo.zones if z.section_index == si])
+    model.model_version = config.MODEL_VERSION
+    model.promotion_skipped = list(promo.skipped)
     covered = bytearray(len(text))
     for sp in b.spans.values():
         covered[sp.start : sp.end] = b"\x01" * (sp.end - sp.start)
@@ -145,6 +206,7 @@ def build_resume_model(doc: ParsedDocument) -> ResumeModel:
             if sid:
                 model.unassigned.append(sid)
     model.spans = b.spans
+    model.experience.sort(key=lambda e: _position(model, e))
     unassigned = set(model.unassigned)
     total = sum(1 for c in text if not c.isspace())
     good = sum(

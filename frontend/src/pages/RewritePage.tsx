@@ -12,12 +12,12 @@ import LengthSummary from "../features/rewrite/LengthSummary";
 import LocationForm from "../features/rewrite/LocationForm";
 import LocationPanel from "../features/rewrite/LocationPanel";
 import ReportItemsPanel from "../features/rewrite/ReportItemsPanel";
-import GapsPanel from "../features/rewrite/GapsPanel";
+import MissingSkillsPanel from "../features/rewrite/MissingSkillsPanel";
 import ImpliedPanel from "../features/rewrite/ImpliedPanel";
 import type { Selection } from "../features/rewrite/provenance";
 import ScoreCompare from "../features/rewrite/ScoreCompare";
 import SideBySide from "../features/rewrite/SideBySide";
-import UserFactForm, { entriesFromItems } from "../features/rewrite/UserFactForm";
+import UserFactForm from "../features/rewrite/UserFactForm";
 import UserFactList from "../features/rewrite/UserFactList";
 import { strings } from "../strings";
 
@@ -46,10 +46,13 @@ function Review({ rw }: { rw: Rewrite }) {
     el?.focus();
   };
   const openFacts = () => {
-    const el = document.querySelector<HTMLElement>("[data-gap]");
-    el?.scrollIntoView?.({ block: "center" });
-    el?.querySelector<HTMLElement>("button")?.focus();
+    const sec = document.querySelector<HTMLElement>("#missing-skills");
+    sec?.scrollIntoView?.({ block: "center" });
+    const btn = sec?.querySelector<HTMLElement>("[data-gap] button:not([disabled])");
+    (btn ?? sec)?.focus();
   };
+  const entries = rw.entry_options ?? [];
+  const dropped = rw.warnings.filter((w) => w === "fact_dropped").length;
   const err = patch.error ?? regen.error ?? del.error;
   return (
     <div style={{ display: "grid", gap: "var(--space-4)" }}>
@@ -69,6 +72,10 @@ function Review({ rw }: { rw: Rewrite }) {
       )}
       {rw.warnings.includes("llm_unavailable") && <p role="status">{t.ai.unavailableWarning}</p>}
       {rw.warnings.includes("llm_edits_dropped") && <p role="status">{t.ai.droppedWarning}</p>}
+      {dropped > 0 && <p role="status">{t.facts.factDropped(dropped)}</p>}
+      {rw.trust.warnings.filter((w) => t.trustNotes[w.code]).map((w) => (
+        <p key={w.code} role="status" data-testid={`trust-note-${w.code}`}>{t.trustNotes[w.code]}</p>
+      ))}
       {rw.llm_rejected_edits > 0 && <p role="status">{t.ai.rejected(rw.llm_rejected_edits)}</p>}
       {locked && (
         <p role="status">
@@ -83,9 +90,9 @@ function Review({ rw }: { rw: Rewrite }) {
       <SideBySide rewrite={rw} selection={sel} onSelect={setSel} />
       <ChangeList changes={rw.changes} highlightIds={hl} disabled={busy || locked || outdated} onPatch={onPatch} />
       <ImpliedPanel rewrite={rw} disabled={busy || locked || outdated} onPatch={onPatch} onSelect={setSel} />
-      <UserFactList rid={rw.id} facts={rw.user_facts} limit={rw.facts_limit} disabled={locked} />
-      <GapsPanel gaps={rw.gaps} implied={rw.implied} disabled={locked || outdated} onHave={setFactFor} />
-      {factFor && <UserFactForm rid={rw.id} gap={factFor} entries={entriesFromItems(rw.items)} limit={rw.facts_limit} count={rw.user_facts.length} onClose={() => setFactFor(null)} />}
+      <UserFactList rid={rw.id} facts={rw.user_facts} entries={entries} limit={rw.facts_limit} disabled={locked} />
+      <MissingSkillsPanel rid={rw.id} gaps={rw.gaps} implied={rw.implied} facts={rw.user_facts} limit={rw.facts_limit} hasEntries={entries.length > 0} disabled={locked || outdated} onHave={setFactFor} />
+      {factFor && <UserFactForm rid={rw.id} gap={factFor} entries={entries} limit={rw.facts_limit} count={rw.user_facts.length} onClose={() => setFactFor(null)} />}
       {locOpen && <LocationForm rid={rw.id} options={rw.location_options ?? []} onClose={() => setLocOpen(false)} />}
       <ExportBar rewrite={rw} />
     </div>

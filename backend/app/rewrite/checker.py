@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable, Sequence
 
 from app.nlp.implications import ImplicationGraph, get_implications
+from app.rewrite.check_fact_rules import user_fact_rules
 from app.rewrite.check_facts import HEADINGS, check_facts, source_view
 from app.rewrite.check_implications import verify_implication
 from app.rewrite.check_location import contact_rules, duplicate_rules, reuse_rules
@@ -13,7 +14,6 @@ from app.rewrite.evidence import find_evidence
 from app.rewrite.glue import GLUE_STEMS
 from app.rewrite.normalize import squash, words
 from app.rewrite.stuffing import check_stuffing
-from app.rewrite.user_items import fact_text
 from app.schemas import DraftItem, JobAnalysis, ResumeDraft, ResumeModel, UserFact, UserLocation
 from app.schemas.rewrite import Violation
 
@@ -51,23 +51,6 @@ def _op_rules(item: DraftItem, model: ResumeModel, src_text: str) -> list[Violat
     return []
 
 
-def _user_fact_rules(item: DraftItem, facts: Sequence[UserFact]) -> list[Violation]:
-    """A user fact is attributed to the user: its text must be exactly the confirmed one."""
-    if not facts:
-        return [_v(item, "user_fact_unsupported", "no confirmed user facts")]
-    f = next((x for x in facts if x.id == item.user_fact_id), None)
-    ok = (
-        f is not None
-        and item.origin == "user"
-        and item.text == fact_text(f)
-        and item.role == ("bullet" if f.target == "bullet" else "skill")
-        and item.entry_id == f.entry_id
-        and not item.sources
-        and item.implication is None
-    )
-    return [] if ok else [_v(item, "user_fact_mismatch", "text is not the confirmed fact")]
-
-
 def _reuse_rules(item: DraftItem, facts: Sequence[UserFact]) -> list[Violation]:
     """Engine output never contains, reuses or impersonates a user fact."""
     t = squash(item.text)
@@ -94,7 +77,7 @@ def verify_item(
     """Item-level violations (revertible). `graph` is the already loaded implications graph."""
     out: list[Violation] = []
     if item.op == "user_fact":
-        return _user_fact_rules(item, user_facts)
+        return user_fact_rules(item, user_facts, job, model)
     if item.op == "user_contact":
         return contact_rules(item, user_location)
     out += _reuse_rules(item, user_facts)

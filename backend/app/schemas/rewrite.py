@@ -1,8 +1,8 @@
 """Resume structure model with source spans (plan 16b)."""
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 SpanId = str
 
@@ -44,6 +44,8 @@ class ExperienceEntry(BaseModel):
     bullets: list[SpanId] = Field(default_factory=list)
     # Header text that could not be split into title/company (never guessed).
     other: list[SpanId] = Field(default_factory=list)
+    # Job found under a non-standard heading (plan 19b); ids are p1, p2, ...
+    promoted: bool = False
 
 
 class SourceFacts(BaseModel):
@@ -71,6 +73,10 @@ class ResumeModel(BaseModel):
     unassigned: list[SpanId] = Field(default_factory=list)
     facts: SourceFacts = Field(default_factory=SourceFacts)
     coverage: float = 0.0
+    # Plan 19b: old stored models load with the defaults (model_version 1).
+    model_version: int = 1
+    section_overrides: dict[SpanId, str] = Field(default_factory=dict)
+    promotion_skipped: list[str] = Field(default_factory=list)
 
 
 class TrustIssue(BaseModel):
@@ -251,7 +257,7 @@ class UserFactIn(BaseModel):
 
     canonical: str
     target: Literal["skills", "bullet"]
-    entry_id: str | None = None
+    entry_ids: list[str] = Field(default_factory=list)
     statement: str | None = None
     attested: bool
 
@@ -260,6 +266,25 @@ class UserFact(UserFactIn):
     id: str
     created_at: str
     has_number: bool = False
+    display: str = ""  # display only; the verifier never trusts it (18c)
+    entry_fps: list[str] = Field(default_factory=list)  # parallel to entry_ids
+    needs_entry: bool = False  # legacy `skills` fact without an experience
+
+    @model_validator(mode="before")
+    @classmethod
+    def _load_legacy(cls, data: Any) -> Any:
+        """Load 16c2 JSON (single `entry_id`, no fingerprint); flag skills without entry."""
+        if not isinstance(data, dict):
+            return data
+        if "entry_id" not in data and "entry_ids" in data:
+            return data
+        d = {k: v for k, v in data.items() if k != "entry_id"}
+        if "entry_ids" not in d:
+            old = data.get("entry_id")
+            d["entry_ids"] = [old] if old else []
+        if d.get("target") == "skills" and not d["entry_ids"]:
+            d["needs_entry"] = True
+        return d
 
 
 class UserLocationIn(BaseModel):

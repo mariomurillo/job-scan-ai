@@ -80,7 +80,7 @@ def test_decisions_never_500(ctx, data) -> None:  # type: ignore[no-untyped-def]
 def test_facts_never_500(ctx, canonical, target, entry, statement, attested) -> None:  # type: ignore[no-untyped-def]
     c, rw, real_entry = ctx
     entry = real_entry if entry == "e1" else entry
-    body = {"canonical": canonical, "target": target, "entry_id": entry,
+    body = {"canonical": canonical, "target": target, "entry_ids": [] if entry is None else [entry],
             "statement": statement, "attested": attested}  # fmt: skip
     r = c.post(f"{P}/rewrites/{rw['id']}/facts", json=body)
     _ok(r)
@@ -97,3 +97,37 @@ def test_unknown_ids_and_bad_verbs_are_structured(ctx) -> None:  # type: ignore[
             _ok(r)
     _ok(c.delete(f"{P}/rewrites/{rw['id']}/facts/zz"))
     _ok(c.post(f"{P}/rewrites/{rw['id']}/export", params={"format": "exe"}))
+
+
+ANY = st.recursive(
+    st.none() | st.booleans() | st.integers() | st.text(max_size=40),
+    lambda s: st.lists(s, max_size=4) | st.dictionaries(st.text(max_size=6), s, max_size=3),
+    max_leaves=6,
+)
+WEIRD = st.sampled_from(
+    ["x" * 4000, "e1\u200b", "\u202eterraform", "t\u0301erraform", "\U0001f600", "e\x00"]
+)
+
+
+@settings(max_examples=80, deadline=None, suppress_health_check=list(HealthCheck))
+@given(
+    canonical=ANY | WEIRD, target=ANY | st.sampled_from(["skills", "bullet"]),
+    entry_ids=ANY | st.lists(WEIRD | st.just("e1"), max_size=5),
+    statement=ANY | WEIRD, attested=ANY | st.booleans(), extra=st.booleans(),
+)  # fmt: skip
+def test_facts_raw_payload_never_500(
+    ctx, canonical, target, entry_ids, statement, attested, extra
+) -> None:  # type: ignore[no-untyped-def]
+    c, rw, _ = ctx
+    body = {"canonical": canonical, "target": target, "entry_ids": entry_ids,
+            "statement": statement, "attested": attested}  # fmt: skip
+    if extra:
+        body["entry_id"] = "e1"
+    r = c.post(f"{P}/rewrites/{rw['id']}/facts", json=body)
+    _ok(r)
+    if r.status_code == 201:
+        for f in r.json()["user_facts"]:
+            assert "entry_fps" not in f
+            assert c.delete(f"{P}/rewrites/{rw['id']}/facts/{f['id']}").status_code == 200
+    _ok(c.get(f"{P}/rewrites/{rw['id']}"))
+    assert c.get(f"{P}/rewrites/{rw['id']}/facts").status_code == 200

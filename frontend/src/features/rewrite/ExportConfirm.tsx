@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
-import type { ImpliedSkill, UserFact, UserLocation } from "../../api/rewriteTypes";
+import type { EntryOption, ImpliedSkill, UserFact, UserLocation } from "../../api/rewriteTypes";
 import Button from "../../components/Button";
 import { strings } from "../../strings";
+import { usedAt } from "./factLabels";
 
-export default function ExportConfirm({ implied, facts, location = null, onBack, onConfirm }: { implied: ImpliedSkill[]; facts: UserFact[]; location?: UserLocation | null; onBack: () => void; onConfirm: () => void }) {
+export default function ExportConfirm({ implied, facts, entries = [], location = null, onBack, onConfirm }: { implied: ImpliedSkill[]; facts: UserFact[]; entries?: EntryOption[]; location?: UserLocation | null; onBack: () => void; onConfirm: () => void }) {
   const t = strings.rewrite.export;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.querySelector<HTMLElement>("button")?.focus(), []);
@@ -23,7 +24,7 @@ export default function ExportConfirm({ implied, facts, location = null, onBack,
         <p>{t.confirmBody(implied.length, facts.length, location != null)}</p>
         <ul>
           {implied.map((i) => <li key={`i-${i.canonical}`}>{i.display}</li>)}
-          {facts.map((f) => <li key={`f-${f.id}`}>{f.statement ?? f.canonical}</li>)}
+          {facts.map((f) => <li key={`f-${f.id}`}>{f.statement ?? (f.display || f.canonical)}{f.entry_ids.length > 0 && ` — ${usedAt(f, entries)}`}</li>)}
           {location && <li key="loc">{strings.rewrite.location.exportLine(`${location.city}, ${location.region}`)}</li>}
         </ul>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>

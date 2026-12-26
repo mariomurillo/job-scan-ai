@@ -13,14 +13,14 @@ def setup(c: TestClient) -> tuple[str, dict]:  # type: ignore[type-arg]
 
 
 def bullet(entry: str = "e1", **kw: object) -> dict:  # type: ignore[type-arg]
-    d = {"canonical": "terraform", "target": "bullet", "entry_id": entry, "statement": STMT,
+    d = {"canonical": "terraform", "target": "bullet", "entry_ids": [entry], "statement": STMT,
          "attested": True}  # fmt: skip
     d.update(kw)
     return d
 
 
 def skills(canonical: str = "aws") -> dict:  # type: ignore[type-arg]
-    return {"canonical": canonical, "target": "skills", "attested": True}
+    return {"canonical": canonical, "target": "skills", "entry_ids": ["e1"], "attested": True}
 
 
 def add(c: TestClient, rid: str, body: dict):  # type: ignore[no-untyped-def,type-arg]

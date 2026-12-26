@@ -17,7 +17,7 @@ EID = MODEL.experience[0].id
 
 
 def fin(**kw: object) -> UserFactIn:
-    d: dict[str, object] = {"canonical": "terraform", "target": "bullet", "entry_id": EID,
+    d: dict[str, object] = {"canonical": "terraform", "target": "bullet", "entry_ids": [EID],
                             "statement": STMT, "attested": True}  # fmt: skip
     d.update(kw)
     return UserFactIn.model_validate(d)

@@ -115,8 +115,45 @@ def _body_items(text: str, lines: list[_Line]) -> list[_Line]:
     return items
 
 
+def add_entry(
+    b: SpanBuilder,
+    eid: str,
+    header_lines: list[_Line],
+    body_lines: list[_Line],
+    section_index: int,
+    promoted: bool = False,
+) -> ExperienceEntry:
+    """One entry: header fields from parse_header, bullets from the body lines."""
+    text = b.text
+    entry = ExperienceEntry(id=eid, promoted=promoted)
+    for s, e, kind in parse_header(text, header_lines):
+        sid = b.add(s, e, kind, section_index, eid)  # type: ignore[arg-type]
+        if sid is None:
+            continue
+        if kind == "entry_title":
+            entry.title = sid
+        elif kind == "entry_company":
+            entry.company = sid
+        elif kind == "entry_dates":
+            entry.dates = sid
+        elif kind == "entry_location":
+            entry.location = sid
+        else:
+            entry.other.append(sid)
+    for s, e in _body_items(text, body_lines):
+        sid = b.add(s, e, "bullet", section_index, eid)
+        if sid:
+            entry.bullets.append(sid)
+    return entry
+
+
 def build_entries(
-    b: SpanBuilder, start: int, end: int, section_index: int
+    b: SpanBuilder,
+    start: int,
+    end: int,
+    section_index: int,
+    first_n: int = 1,
+    prefix: str = "e",
 ) -> tuple[list[ExperienceEntry], list[SpanId]]:
     text = b.text
     lines = [ln for ln in iter_lines(text, start, end) if text[ln[0] : ln[1]].strip()]
@@ -129,26 +166,9 @@ def build_entries(
         if sid:
             loose.append(sid)
     for n, (f, last) in enumerate(headers):
-        eid = f"e{n + 1}"
-        entry = ExperienceEntry(id=eid)
-        for s, e, kind in parse_header(text, lines[f : last + 1]):
-            sid = b.add(s, e, kind, section_index, eid)  # type: ignore[arg-type]
-            if sid is None:
-                continue
-            if kind == "entry_title":
-                entry.title = sid
-            elif kind == "entry_company":
-                entry.company = sid
-            elif kind == "entry_dates":
-                entry.dates = sid
-            elif kind == "entry_location":
-                entry.location = sid
-            else:
-                entry.other.append(sid)
         stop = headers[n + 1][0] if n + 1 < len(headers) else len(lines)
-        for s, e in _body_items(text, lines[last + 1 : stop]):
-            sid = b.add(s, e, "bullet", section_index, eid)
-            if sid:
-                entry.bullets.append(sid)
-        entries.append(entry)
+        eid = f"{prefix}{first_n + n}"
+        entries.append(
+            add_entry(b, eid, lines[f : last + 1], lines[last + 1 : stop], section_index)
+        )
     return entries, loose

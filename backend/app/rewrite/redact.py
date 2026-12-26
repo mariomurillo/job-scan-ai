@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.rewrite.normalize import squash
+from app.rewrite.recency import recency_ids
 from app.schemas import ParsedDocument, ResumeDraft, ResumeModel, UserLocation
 
 MAX_RESUME_CHARS = 12_000
@@ -89,7 +90,7 @@ def restore(text: str, companies: dict[str, str]) -> str:
 
 
 def _recent_ids(model: ResumeModel) -> set[str]:
-    return {e.id for e in model.experience[:RECENT_ENTRIES]}
+    return set(recency_ids(model)[:RECENT_ENTRIES])
 
 
 def redact_for_llm(

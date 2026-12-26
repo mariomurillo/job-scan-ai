@@ -109,6 +109,20 @@ describe("export and apply", () => {
     expect(await screen.findByTestId("where")).toHaveTextContent("/scans/scan-2");
   });
 
+  it("ExportConfirm lists each added fact with the experience it belongs to", async () => {
+    const rw = reviewed();
+    rw.user_facts = [
+      { id: "u1", canonical: "terraform", display: "Terraform", target: "skills", entry_ids: ["e1", "e2"], statement: null, attested: true, created_at: "t", has_number: false, needs_entry: false },
+      { id: "u2", canonical: "jpa", display: "JPA", target: "bullet", entry_ids: ["gone"], statement: "Tuned JPA queries for reports", attested: true, created_at: "t", has_number: false, needs_entry: false },
+    ];
+    serve(rw);
+    renderRewrite("/rewrites/rw-1");
+    await userEvent.click(await screen.findByRole("button", { name: "Save and re-scan" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/Terraform — Used at: Data Analyst.*; Support Engineer/)).toBeInTheDocument();
+    expect(within(dlg).getByText(/Tuned JPA queries for reports — Used at: an entry that is no longer/)).toBeInTheDocument();
+  });
+
   it("no ExportConfirm when nothing was implied or added", async () => {
     serve(reviewed());
     renderRewrite("/rewrites/rw-1");

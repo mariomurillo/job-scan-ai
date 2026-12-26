@@ -71,3 +71,33 @@ export async function acceptAll(page: Page) {
 export async function openBlockedExplanation(page: Page) {
   await page.getByRole("link", { name: "An improved CV is not available for this scan." }).click();
 }
+
+export const STR = {
+  where: "As a new bullet in that experience",
+  statement: /What did you do with it\?/,
+  attest: /I confirm this is true/,
+  submit: "Add to my CV",
+};
+
+/** Open the "I have used this" dialog of one missing skill. */
+export async function openFactForm(page: Page, skill: string) {
+  await page.getByRole("button", { name: `I have used this: ${skill}` }).click();
+  return page.getByRole("dialog", { name: new RegExp(`Add "${skill}"`) });
+}
+
+/** Pick the n-th experience of the dialog (checkbox or radio) without relying on its label. */
+export async function pickEntry(dlg: ReturnType<Page["getByRole"]>, n = 0) {
+  await dlg.locator('input[name="entry"]').nth(n).check();
+}
+
+/** Fill and submit the form. `bullet` sends the statement as a new bullet. */
+export async function addFact(
+  dlg: ReturnType<Page["getByRole"]>,
+  opts: { bullet?: string; entries?: number[] } = {},
+) {
+  if (opts.bullet) await dlg.getByLabel(STR.where).check();
+  for (const n of opts.entries ?? [0]) await pickEntry(dlg, n);
+  if (opts.bullet) await dlg.getByLabel(STR.statement).fill(opts.bullet);
+  await dlg.getByLabel(STR.attest).check();
+  await dlg.getByRole("button", { name: STR.submit }).click();
+}

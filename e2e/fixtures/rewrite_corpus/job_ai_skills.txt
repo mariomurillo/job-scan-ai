@@ -1,0 +1,5 @@
+FIXTURE-AI-SKILLS-MARKER
+Backend Engineer at Zorblax Industries. We build ordering services in Java and SQL.
+You bring JPA/Hibernate, query optimization and schema design to our platform team.
+We value code-quality practices and knowledge sharing across squads.
+Requirements: 5+ years of experience, Senior level, MBA preferred.

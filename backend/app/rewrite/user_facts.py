@@ -9,19 +9,21 @@ from app.errors import AppError
 from app.nlp.stem import stem
 from app.nlp.taxonomy import load_taxonomy
 from app.rewrite.check_facts import _alias_stems
+from app.rewrite.confirmable import _CONTACT, allowed_targets, job_skill
+from app.rewrite.entry_fp import entry_fingerprint
+from app.rewrite.fact_skills import mentions, other_missing_skills
 from app.rewrite.facts import extract_facts
 from app.rewrite.language import is_english
-from app.rewrite.normalize import hidden_chars, words
+from app.rewrite.normalize import hidden_chars, vocab_stems, words
 from app.schemas import ResumeDraft, ResumeModel, UserFact, UserFactIn
+from app.schemas.job import JobAnalysis, JobSkill
 
 DEFAULT_MAX_FACTS = 10
 HARD_MAX_FACTS = 50  # absolute cap, not user-changeable
 MAX_FACTS = DEFAULT_MAX_FACTS  # backwards-compatible alias
+MAX_ENTRIES = 3
 MIN_LEN, MAX_LEN = 20, 240
 MAX_COMMAS = 12
-_CONTACT = re.compile(
-    r"https?://|www\.|[\w.+-]+@[\w-]+\.[\w.-]+|(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)", re.IGNORECASE
-)
 _SENTENCES = re.compile(r"[.!?]\s+\S")
 _NOT_ALLOWED = "Dates, degrees and contact details can only come from your resume."
 
@@ -42,22 +44,20 @@ def _format(st: str) -> None:
         raise _err("fact_format", "Write one sentence of 20 to 240 characters.", field="statement")
 
 
-def _check_statement(st: str, canonical: str, model: ResumeModel) -> None:
+def _check_statement(st: str, skill: JobSkill, job: JobAnalysis, model: ResumeModel) -> None:
     tax = load_taxonomy()
-    exact = {m.canonical for m in tax.matcher.find(st) if m.match_type == "exact"}
-    if canonical not in exact:
+    if not mentions(st, skill):
         raise _err("fact_without_keyword", "Mention the skill in the sentence.", field="statement")
     f = extract_facts(st)
     if find_dates(st) or f.degrees or _CONTACT.search(st):
         raise _err("fact_not_allowed", _NOT_ALLOWED, field="statement")
-    extra = sorted(c for c in f.skills if c != canonical and c not in model.facts.skills)
+    extra = other_missing_skills(st, skill, job, model)
     if extra:
         raise _err("fact_extra_skill", "Add one fact per skill.", field="statement",
                    details={"skills": extra})  # fmt: skip
     known = {w.lower() for p in model.facts.proper_nouns for w in p.split()}
-    own = _alias_stems({canonical})
-    ws = words(st)
-    for i, w in enumerate(ws):
+    own = vocab_stems(" ".join([skill.display, *skill.aliases])) | _alias_stems({skill.canonical})
+    for i, w in enumerate(words(st)):
         lw = w.lower()
         if i == 0 or not w[0].isupper() or lw in known or lw in tax.stopwords:
             continue
@@ -70,10 +70,37 @@ def _check_statement(st: str, canonical: str, model: ResumeModel) -> None:
         raise _err("fact_language", "Write the fact in English.", field="statement")
 
 
+def _entries(inp: UserFactIn, model: ResumeModel) -> None:
+    ids = inp.entry_ids
+    if not ids:
+        raise _err("fact_entry_required", "Choose the experience this belongs to.",
+                   field="entry_ids")  # fmt: skip
+    mx = 1 if inp.target == "bullet" else MAX_ENTRIES
+    if len(ids) > mx or len(set(ids)) != len(ids) or (inp.target == "bullet" and len(ids) != 1):
+        raise _err("fact_entry_count", f"Choose at most {mx} experience(s), without repeats.",
+                   field="entry_ids", details={"max": mx})  # fmt: skip
+    known = {e.id for e in model.experience}
+    for eid in ids:
+        if eid not in known:
+            raise _err("entry_not_found", "Experience entry not found.", 404, "entry_ids",
+                       {"entry_id": eid[:64]})  # fmt: skip
+
+
+def _target(inp: UserFactIn, allowed: Sequence[str], base: ResumeDraft, hard: bool) -> None:
+    if inp.target in allowed:
+        return
+    if inp.target == "skills" and hard and not any(i.role == "skill" for i in base.items):
+        raise _err("fact_no_skills_section", "Your resume has no skills section.",
+                   field="target", details={"allowed": allowed})  # fmt: skip
+    raise _err("fact_target_not_allowed", "This skill can only be added as a bullet.",
+               field="target", details={"allowed": allowed})  # fmt: skip
+
+
 def validate_fact(
     inp: UserFactIn,
     base: ResumeDraft,
     model: ResumeModel,
+    job: JobAnalysis,
     existing: Sequence[UserFact],
     now: str,
     limit: int = DEFAULT_MAX_FACTS,
@@ -81,38 +108,30 @@ def validate_fact(
     """Validate against the draft generated WITHOUT user facts. Raises AppError (never 500)."""
     if not inp.attested:
         raise _err("fact_not_attested", "Confirm that this is true.", field="attested")
-    allowed = {g.canonical for g in base.gaps} | {i.canonical for i in base.implied}
-    if inp.canonical not in allowed or inp.canonical not in load_taxonomy().skills:
-        if any(f.canonical == inp.canonical for f in existing):
-            raise _err("fact_duplicate", "You already confirmed this skill.", 409)
-        raise _err(
-            "fact_unknown_skill",
-            "This keyword is not a skill you can confirm for this job.",
-            field="canonical",
-        )
+    if any(f.canonical == inp.canonical for f in existing):
+        raise _err("fact_duplicate", "You already confirmed this skill.", 409, "canonical")
+    allowed = allowed_targets(inp.canonical, job, base, model, [f.canonical for f in existing])
+    skill = job_skill(job, inp.canonical)
+    if not allowed or skill is None:
+        raise _err("fact_unknown_skill", "This keyword cannot be confirmed for this job.",
+                   field="canonical")  # fmt: skip
+    _target(inp, allowed, base, skill.category == "hard")
+    _entries(inp, model)
     st = (inp.statement or "").strip()
+    if (inp.target == "bullet" and not st) or (
+        inp.target == "skills" and inp.statement is not None
+    ):
+        raise _err("validation_error", "A bullet needs a statement; a skills fact takes none.",
+                   field="statement")  # fmt: skip
     if inp.target == "bullet":
-        if not inp.entry_id or not st:
-            raise _err(
-                "validation_error", "A bullet needs entry_id and statement.", field="statement"
-            )
-        if inp.entry_id not in {e.id for e in model.experience}:
-            raise _err("entry_not_found", "Experience entry not found.", 404, "entry_id")
-        _check_statement(st, inp.canonical, model)
-    elif inp.statement is not None or inp.entry_id is not None:
-        raise _err(
-            "validation_error", "A skills fact takes no entry_id or statement.", field="target"
-        )
-    key = (inp.canonical, inp.target, inp.entry_id)
-    if any((f.canonical, f.target, f.entry_id) == key for f in existing):
-        raise _err("fact_duplicate", "You already added this statement.", 409)
+        _check_statement(st, skill, job, model)
     if len(existing) >= limit:
         raise _err("fact_limit", f"You reached the limit of {limit} facts for this draft.",
                    details={"current": limit, "hard_max": HARD_MAX_FACTS})  # fmt: skip
-    nums = bool(re.search(r"\d", st))
     n = 1 + max((int(f.id[1:]) for f in existing), default=0)
     return UserFact(
         **inp.model_dump(include=set(UserFactIn.model_fields) - {"statement"}),
         statement=st or None,
-        id=f"u{n}", created_at=now, has_number=nums,
+        id=f"u{n}", created_at=now, has_number=bool(re.search(r"\d", st)), display=skill.display,
+        entry_fps=[fp for e in inp.entry_ids if (fp := entry_fingerprint(model, e))],
     )  # fmt: skip

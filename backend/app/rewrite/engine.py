@@ -85,7 +85,7 @@ def generate_draft(
         model_sha256=model.source_sha256, items=b.items, changes=b.changes, dropped=b.dropped,
         gaps=gaps, implied=implied, implications_version=g.version if g else "",
     )  # fmt: skip
-    draft = add_user_facts(draft, user_facts)
+    draft = add_user_facts(draft, user_facts, job)
     draft = add_user_location(draft, user_location)
     length = pages = None
     if opts.fit_length:

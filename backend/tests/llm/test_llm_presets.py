@@ -51,7 +51,7 @@ def test_preset_url_header_and_body(monkeypatch: pytest.MonkeyPatch, pid: str) -
         assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
     else:
         assert fmt == {"type": "json_object"}
-    tokens = "max_completion_tokens" if pid == "groq" else "max_tokens"
+    tokens = "max_completion_tokens" if pid in ("groq", "openrouter") else "max_tokens"
     assert tokens in call["payload"]
     assert ("provider" in call["payload"]) == (pid == "openrouter")
 

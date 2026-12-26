@@ -78,13 +78,24 @@ export const rewriteHandlers = [
   http.post(`${B}/rewrites/:rid/facts`, async ({ request }) => {
     const body = (await request.json()) as UserFactIn;
     const rw = current();
-    if (!body.attested) return err(422, "fact_not_attested", "Not attested.");
+    const bad = (code: string, field: string, details?: Record<string, unknown>) =>
+      HttpResponse.json({ error: { code, message: "m", field, details } }, { status: 422 });
+    const gap = rw.gaps.find((g) => g.canonical === body.canonical);
+    const ids = body.entry_ids ?? [];
+    if (!body.attested) return bad("fact_not_attested", "attested");
+    if (rw.user_facts.some((f) => f.canonical === body.canonical)) return err(409, "fact_duplicate", "Duplicate.");
+    if (!gap || gap.allowed_targets.length === 0) return bad("fact_unknown_skill", "canonical");
+    if (!gap.allowed_targets.includes(body.target)) return bad(body.target === "skills" && gap.category !== "soft" ? "fact_no_skills_section" : "fact_target_not_allowed", "target", { allowed: gap.allowed_targets });
+    if (ids.length === 0) return bad("fact_entry_required", "entry_ids");
+    if (ids.length > 3 || new Set(ids).size !== ids.length || (body.target === "bullet" && ids.length > 1)) return bad("fact_entry_count", "entry_ids", { max: body.target === "bullet" ? 1 : 3 });
+    const unknown = ids.find((i) => !rw.entry_options.some((o) => o.id === i));
+    if (unknown) return HttpResponse.json({ error: { code: "entry_not_found", message: "m", field: "entry_ids", details: { entry_id: unknown } } }, { status: 404 });
+    if (body.target === "bullet" && !body.statement?.toLowerCase().includes(body.canonical)) return bad("fact_without_keyword", "statement");
     if (rw.user_facts.length >= rw.facts_limit.current) return err(422, "fact_limit", "Limit.", { current: rw.facts_limit.current, hard_max: rw.facts_limit.hard_max });
-    if (body.target === "bullet" && !body.statement?.toLowerCase().includes(body.canonical)) return err(422, "fact_without_keyword", "Name the skill.");
     store = {
       ...rw,
       gaps: rw.gaps.filter((g) => g.canonical !== body.canonical),
-      user_facts: [...rw.user_facts, { ...body, id: `u${rw.user_facts.length + 1}`, created_at: rw.created_at, has_number: /\d/.test(body.statement ?? "") }],
+      user_facts: [...rw.user_facts, { ...body, id: `u${rw.user_facts.length + 1}`, created_at: rw.created_at, has_number: /\d/.test(body.statement ?? ""), display: gap.display, needs_entry: false }],
     };
     return HttpResponse.json(store, { status: 201 });
   }),

@@ -69,6 +69,8 @@ export interface Gap {
   suggestion: string;
   related_to: string[];
   fact_eligible: boolean;
+  allowed_targets: FactTarget[];
+  required: boolean;
 }
 
 export interface ImpliedSkill {
@@ -114,11 +116,12 @@ export interface SourceSpanOut {
   kind: string;
 }
 
-// Plan 16c2 UserFact (assumed from the plan text).
+// Plans 18a / 18d: a fact is linked to 1..3 experience entries (evidence only).
+export type FactTarget = "skills" | "bullet";
 export interface UserFactIn {
   canonical: string;
-  target: "skills" | "bullet";
-  entry_id?: string | null;
+  target: FactTarget;
+  entry_ids: string[];
   statement?: string | null;
   attested: boolean;
 }
@@ -126,6 +129,12 @@ export interface UserFact extends UserFactIn {
   id: string;
   created_at: string;
   has_number: boolean;
+  display: string;
+  needs_entry: boolean;
+}
+export interface EntryOption {
+  id: string;
+  label: string;
 }
 
 export interface FactsLimit {
@@ -198,6 +207,7 @@ export interface Rewrite {
   gaps: Gap[];
   implied: ImpliedSkill[];
   user_facts: UserFact[];
+  entry_options: EntryOption[];
   facts_limit: FactsLimit;
   user_location: UserLocation | null;
   location_needed: boolean;

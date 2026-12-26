@@ -75,3 +75,32 @@ def test_statements_not_in_logs_or_errors(rw: TestClient, caplog) -> None:  # ty
     rw.delete(f"{P}/rewrites/{out['id']}/facts/u1")
     logs = "\n".join(r.getMessage() for r in caplog.records)
     assert "Provisioned" not in logs and "fact_id=u1" in logs
+
+
+def _src_with(rw: TestClient, facts: list[dict]) -> tuple[str, str, str]:  # type: ignore[type-arg]
+    import json
+
+    from test_rewrite_facts_limit import set_row
+
+    sid, out = setup(rw)
+    add(rw, out["id"], bullet())
+    add(rw, out["id"], skills())
+    stored = rw.get(f"{P}/rewrites/{out['id']}/facts").json()["items"]
+    set_row(rw, out["id"], user_facts_json=json.dumps([*stored, *facts]))
+    return sid, out["id"], rw.get(f"{P}/scans/{sid}").json()["resume_id"]
+
+
+def test_copy_keeps_valid_with_fingerprints_and_drops_legacy_and_duplicates(rw: TestClient) -> None:
+    legacy = {"id": "u8", "created_at": "t", "canonical": "git", "target": "skills", "attested": True,
+              "entry_id": None}  # fmt: skip
+    dup = {"id": "u9", "created_at": "t", "canonical": "aws", "target": "skills", "attested": True,
+           "entry_ids": ["e1"], "entry_fps": ["x"], "display": "AWS"}  # fmt: skip
+    sid, rid, resume_id = _src_with(rw, [legacy, dup])
+    s2 = rw.post(f"{P}/scans", json={"resume_id": resume_id, "job_text": JOB_GAPS})
+    r = rw.post(f"{P}/scans/{s2.json()['id']}/rewrite", json={"copy_facts_from": rid})
+    assert r.status_code == 201, r.text
+    got = r.json()
+    assert sorted(f["canonical"] for f in got["user_facts"]) == ["aws", "terraform"]
+    assert got["warnings"].count("fact_dropped") == 2
+    assert all("entry_fps" not in f and f["display"] for f in got["user_facts"])
+    assert STMT in got["preview_text"]

@@ -79,6 +79,7 @@ export default function ExportBar({ rewrite }: { rewrite: Rewrite }) {
         <ExportConfirm
           implied={accepted}
           facts={rewrite.user_facts}
+          entries={rewrite.entry_options ?? []}
           location={rewrite.user_location}
           onBack={() => setConfirm(null)}
           onConfirm={() => {

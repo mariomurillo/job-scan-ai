@@ -39,6 +39,19 @@ const server = createServer((req, res) => {
         const edits = evil ? [{ item_id: it.id, text: `${it.text} Also expert in Terraform and 90% savings.` }] : [];
         return json(res, 200, { choices: [{ message: { content: JSON.stringify({ edits }) } }] });
       }
+      // Plan 18f: the synthetic job_ai_skills fixture carries a marker; answer with AI-extracted
+      // skills, including phrases that must never be confirmable.
+      if (prompt.includes("FIXTURE-AI-SKILLS-MARKER")) {
+        const hard = ["JPA/Hibernate", "query optimization", "schema design"];
+        const soft = ["code-quality practices", "knowledge sharing"];
+        const traps = ["5+ years of experience", "Senior level", "MBA preferred", "Zorblax Industries"];
+        const skills = [
+          ...hard.map((name) => ({ name, category: "hard" })),
+          ...soft.map((name) => ({ name, category: "soft" })),
+          ...traps.map((name) => ({ name, category: "hard" })),
+        ];
+        return json(res, 200, { choices: [{ message: { content: JSON.stringify({ skills }) } }] });
+      }
       const reply = () =>
         json(res, 200, {
           choices: [

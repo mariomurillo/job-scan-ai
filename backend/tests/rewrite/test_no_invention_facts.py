@@ -25,13 +25,13 @@ def test_only_the_confirmed_fact_exceeds_the_source(case) -> None:  # type: igno
     disp = load_taxonomy().skills[other].display
     entry = model.experience[0].id
     ins = [
-        UserFactIn(canonical="terraform", target="bullet", entry_id=entry,
+        UserFactIn(canonical="terraform", target="bullet", entry_ids=[entry],
                    statement=STMT, attested=True),
-        UserFactIn(canonical=other, target="skills", attested=True),
+        UserFactIn(canonical=other, target="skills", entry_ids=[entry], attested=True),
     ]  # fmt: skip
     facts: list = []  # type: ignore[type-arg]
     for i in ins:
-        facts.append(validate_fact(i, base, model, facts, "2026-01-01T00:00:00Z"))
+        facts.append(validate_fact(i, base, model, job, facts, "2026-01-01T00:00:00Z"))
     res = generate_draft(doc, model, job, user_facts=facts)
     assert res.ok and res.draft is not None
     draft = dec.apply_patch(

@@ -1,5 +1,5 @@
 // Synthetic rewrite data (no real resume content).
-import type { Eligibility, Rewrite } from "../api/rewriteTypes";
+import type { Eligibility, EntryOption, Gap, Rewrite, UserFact } from "../api/rewriteTypes";
 
 const LINES = [
   ["s1", "name", "Sample Person"],
@@ -34,6 +34,30 @@ export const blockedEligibility: Eligibility = {
   llm: { available: false, provider: "none", is_remote: false, resume_consent: false, needs_resume_consent: false, local_provider: null, reason: null },
 };
 
+export const sampleEntryOptions: EntryOption[] = [
+  { id: "e1", label: "Data Analyst - Acme Synthetic Co - 2020 - 2023" },
+  { id: "e2", label: "Support Engineer - Globex Demo - 2017 - 2020" },
+  { id: "e3", label: 'MAR 2015 - JUL 2018 · "Technologies: Amazon Web Services…"' },
+];
+
+const g = (canonical: string, display: string, category: string, importance: number, allowed_targets: Gap["allowed_targets"], required = false): Gap => ({
+  canonical, display, category, importance, suggestion: "", related_to: [], fact_eligible: allowed_targets.length > 0, allowed_targets, required,
+});
+
+/** Synthetic gaps covering every category the panel renders. */
+export const mixedGaps: Gap[] = [
+  g("jpa/hibernate", "JPA/Hibernate", "hard", 0.5, ["skills", "bullet"]),
+  g("terraform", "Terraform", "hard", 0.4, ["skills", "bullet"], true),
+  g("query optimization", "query optimization", "hard", 0.3, ["skills", "bullet"]),
+  g("knowledge sharing", "Knowledge sharing", "soft", 0.6, ["bullet"]),
+  g("build", "build", "other", 0.2, []),
+];
+
+export const needsEntryFact: UserFact = {
+  id: "u9", canonical: "terraform", display: "Terraform", target: "skills", entry_ids: [], statement: null, attested: true,
+  created_at: "2026-12-22T10:00:00Z", has_number: false, needs_entry: true,
+};
+
 export function sampleRewrite(over: Partial<Rewrite> = {}): Rewrite {
   const src = build();
   const base: Rewrite = {
@@ -58,9 +82,10 @@ export function sampleRewrite(over: Partial<Rewrite> = {}): Rewrite {
       { id: "c3", op: "imply", item_ids: ["i3"], before: "Built dashboards on Spring Boot services", after: "Built dashboards on Spring Boot (Java) services", sources: ["s2"], keywords: ["java"], reason: "", decision: "pending", implication: { id: "m1", target: "java", chain: [hop], anchor: "spring boot", anchor_spans: ["s2"], form: "inline_paren", data_version: "1" } },
     ],
     dropped: ["s4"],
-    gaps: [{ canonical: "kubernetes", display: "Kubernetes", category: "hard", importance: 0.8, suggestion: "", related_to: ["Docker"], fact_eligible: true }],
+    gaps: [{ canonical: "kubernetes", display: "Kubernetes", category: "hard", importance: 0.8, suggestion: "", related_to: ["Docker"], fact_eligible: true, allowed_targets: ["skills", "bullet"], required: false }],
     implied: [{ canonical: "java", display: "Java", importance: 0.9, evidence: { kind: "implied", spans: ["s2"], chain: [hop], anchor: "spring boot" }, change_id: "c3", status: "proposed" }],
     user_facts: [],
+    entry_options: sampleEntryOptions,
     facts_limit: { current: 10, default: 10, hard_max: 50 },
     user_location: null,
     location_needed: false,

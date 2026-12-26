@@ -40,6 +40,9 @@ class Builder:
         return f"c{self._c}"
 
     def section_kind(self, sp: SourceSpan) -> str:
+        over = self.model.section_overrides.get(sp.id)
+        if over is not None:
+            return over
         secs = self.doc.sections
         return secs[sp.section_index].kind if sp.section_index < len(secs) else "other"
 

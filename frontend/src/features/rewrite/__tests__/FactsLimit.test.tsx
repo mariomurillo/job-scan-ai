@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { setupServer } from "msw/node";
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const fact = (n: number) => ({ canonical: `s${n}`, target: "skills", entry_id: null, statement: null, attested: true, id: `u${n}`, created_at: "t", has_number: false });
+const fact = (n: number) => ({ canonical: `s${n}`, target: "skills", entry_ids: ["e1"], display: `S${n}`, needs_entry: false, statement: null, attested: true, id: `u${n}`, created_at: "t", has_number: false });
 function full(current = 10, hardMax = 50) {
   const rw = sampleRewrite();
   return { ...rw, user_facts: Array.from({ length: current }, (_, i) => fact(i + 1)), facts_limit: { current, default: 10, hard_max: hardMax } };
@@ -26,7 +26,7 @@ describe("facts limit", () => {
   it("shows the notice proactively when the list is full, and not otherwise", async () => {
     serve(full(10));
     renderRewrite("/rewrites/rw-1");
-    const n = await screen.findByTestId("facts-limit-notice");
+    const n = (await screen.findAllByTestId("facts-limit-notice"))[0]!;
     expect(within(n).getByRole("status")).toHaveTextContent("You reached the limit of 10 facts for this draft.");
     expect(n).toHaveTextContent(/From your resume only/);
   });
@@ -35,13 +35,13 @@ describe("facts limit", () => {
     serve({ ...full(3), facts_limit: { current: 10, default: 10, hard_max: 50 } });
     renderRewrite("/rewrites/rw-1");
     await screen.findByText("Added by you");
-    expect(screen.queryByTestId("facts-limit-notice")).toBeNull();
+    expect(screen.queryAllByTestId("facts-limit-notice")).toHaveLength(0);
   });
 
   it("raises the limit with the stepper and Raise limit, then lets the user retry", async () => {
     serve(full(10));
     renderRewrite("/rewrites/rw-1");
-    const n = await screen.findByTestId("facts-limit-notice");
+    const n = (await screen.findAllByTestId("facts-limit-notice"))[0]!;
     const input = within(n).getByLabelText("New limit") as HTMLInputElement;
     expect(input).toHaveAttribute("min", "11");
     expect(input).toHaveAttribute("max", "50");
@@ -58,13 +58,13 @@ describe("facts limit", () => {
     await userEvent.click(within(n).getByRole("button", { name: "Raise limit" }));
     await screen.findByText("Added by you");
     expect(sent).toEqual({ max_facts: 20 });
-    expect(screen.queryByTestId("facts-limit-notice")).toBeNull();
+    expect(screen.queryAllByTestId("facts-limit-notice")).toHaveLength(0);
   });
 
   it("is keyboard operable (Enter in the field submits)", async () => {
     serve(full(10));
     renderRewrite("/rewrites/rw-1");
-    const n = await screen.findByTestId("facts-limit-notice");
+    const n = (await screen.findAllByTestId("facts-limit-notice"))[0]!;
     let sent: unknown = null;
     server.use(http.patch(`${B}/rewrites/:rid/facts/limit`, async ({ request }) => ((sent = await request.json()), Response.json(full(10)))));
     const input = within(n).getByLabelText("New limit");
@@ -76,7 +76,7 @@ describe("facts limit", () => {
   it("rejects values outside the allowed range without calling the server", async () => {
     serve(full(10));
     renderRewrite("/rewrites/rw-1");
-    const n = await screen.findByTestId("facts-limit-notice");
+    const n = (await screen.findAllByTestId("facts-limit-notice"))[0]!;
     let calls = 0;
     server.use(http.patch(`${B}/rewrites/:rid/facts/limit`, () => ((calls += 1), apiErr(500, "x"))));
     const input = within(n).getByLabelText("New limit");
@@ -96,7 +96,7 @@ describe("facts limit", () => {
   ])("shows a clear message for %s", async (code, text) => {
     serve(full(10));
     renderRewrite("/rewrites/rw-1");
-    const n = await screen.findByTestId("facts-limit-notice");
+    const n = (await screen.findAllByTestId("facts-limit-notice"))[0]!;
     server.use(http.patch(`${B}/rewrites/:rid/facts/limit`, () => apiErr(code === "rewrite_locked" ? 409 : 422, code)));
     await userEvent.click(within(n).getByRole("button", { name: "Raise limit" }));
     expect(await within(n).findByRole("alert")).toHaveTextContent(text);
@@ -105,7 +105,7 @@ describe("facts limit", () => {
   it("at the hard max shows an explanation instead of the control", async () => {
     serve(full(50, 50));
     renderRewrite("/rewrites/rw-1");
-    const n = await screen.findByTestId("facts-limit-notice");
+    const n = (await screen.findAllByTestId("facts-limit-notice"))[0]!;
     expect(n).toHaveTextContent("You reached the limit of 50 facts for this draft.");
     expect(n).toHaveTextContent(/highest limit allowed \(50 facts\)/);
     expect(within(n).queryByLabelText("New limit")).toBeNull();
@@ -115,34 +115,31 @@ describe("facts limit", () => {
   it("raising the limit from the dialog after fact_limit keeps the entered fact", async () => {
     server.use(http.post(`${B}/rewrites/:rid/facts`, () => apiErr(422, "fact_limit", { current: 10, hard_max: 50 })));
     renderRewrite("/rewrites/rw-1");
-    await userEvent.click(await screen.findByRole("button", { name: "I have this experience: Kubernetes" }));
-    const dlg = await screen.findByRole("dialog", { name: /Add your experience: Kubernetes/ });
-    await userEvent.click(within(dlg).getByLabelText("As a bullet in an existing entry"));
-    await userEvent.selectOptions(within(dlg).getByLabelText("Entry"), "e1");
+    await userEvent.click(await screen.findByRole("button", { name: "I have used this: Kubernetes" }));
+    const dlg = await screen.findByRole("dialog", { name: /Add "Kubernetes"/ });
+    await userEvent.click(within(dlg).getByLabelText("As a new bullet in that experience"));
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
     const text = "Deployed kubernetes clusters for a team";
-    await userEvent.type(within(dlg).getByLabelText("Describe what you did"), text);
-    await userEvent.click(within(dlg).getByLabelText(/This is true/));
-    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my resume" }));
+    await userEvent.type(within(dlg).getByLabelText(/What did you do with it\?/), text);
+    await userEvent.click(within(dlg).getByLabelText(/I confirm this is true/));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Add to my CV" }));
     // the error carries the limit, the cached draft is not full yet: the message is shown once
     expect(await within(dlg).findByRole("alert")).toHaveTextContent("You reached the limit of 10 facts for this draft.");
-    expect(within(dlg).getByLabelText("Describe what you did")).toHaveValue(text);
+    expect(within(dlg).getByLabelText(/What did you do with it\?/)).toHaveValue(text);
   });
 
-  it("dialog opened on a full draft shows the control and, after raising, the entered data stays", async () => {
+  it("on a full draft the panel buttons are disabled and raising the limit enables them again", async () => {
     const rw = full(10);
     server.use(
       http.get(`${B}/rewrites/:rid`, () => Response.json({ ...rw, gaps: sampleRewrite().gaps })),
       http.patch(`${B}/rewrites/:rid/facts/limit`, () => Response.json({ ...rw, facts_limit: { current: 15, default: 10, hard_max: 50 }, gaps: sampleRewrite().gaps })),
     );
     renderRewrite("/rewrites/rw-1");
-    await userEvent.click(await screen.findByRole("button", { name: "I have this experience: Kubernetes" }));
-    const dlg = await screen.findByRole("dialog", { name: /Add your experience: Kubernetes/ });
-    await userEvent.click(within(dlg).getByLabelText("As a bullet in an existing entry"));
-    const text = "Deployed kubernetes clusters for a team";
-    await userEvent.type(within(dlg).getByLabelText("Describe what you did"), text);
-    await userEvent.click(within(dlg).getByRole("button", { name: "Raise limit" }));
-    await within(dlg).findByLabelText("Describe what you did");
-    expect(within(dlg).queryByTestId("facts-limit-notice")).toBeNull();
-    expect(within(dlg).getByLabelText("Describe what you did")).toHaveValue(text);
+    const btn = await screen.findByRole("button", { name: "I have used this: Kubernetes" });
+    expect(btn).toBeDisabled();
+    const panel = screen.getByRole("region", { name: "Missing skills you may have" });
+    await userEvent.click(within(panel).getByRole("button", { name: "Raise limit" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "I have used this: Kubernetes" })).toBeEnabled());
+    expect(within(panel).getAllByRole("status")[0]).toHaveTextContent("10 of 15 added");
   });
 });

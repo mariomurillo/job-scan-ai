@@ -116,7 +116,7 @@ def test_user_fact_statement_never_sent(case, tmp_path, monkeypatch) -> None:  #
         pytest.skip("terraform is not a gap here")
     entry = next(i["entry_id"] for i in rw["items"] if i["entry_id"])
     f = c.post(f"{P}/rewrites/{rw['id']}/facts", json={
-        "canonical": "terraform", "target": "bullet", "entry_id": entry,
+        "canonical": "terraform", "target": "bullet", "entry_ids": [entry],
         "statement": STMT, "attested": True})  # fmt: skip
     assert f.status_code == 201, f.text
     cap.bodies.clear()

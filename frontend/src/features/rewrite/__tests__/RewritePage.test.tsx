@@ -80,7 +80,7 @@ describe("review screen", () => {
         const rw = sampleRewrite();
         rw.changes[2]!.decision = "rejected";
         rw.implied[0]!.status = "rejected";
-        rw.gaps.push({ canonical: "java", display: "Java", category: "hard", importance: 0.9, suggestion: "", related_to: [], fact_eligible: true });
+        rw.gaps.push({ canonical: "java", display: "Java", category: "hard", importance: 0.9, suggestion: "", related_to: [], fact_eligible: true, allowed_targets: ["skills", "bullet"], required: false });
         return Response.json(rw);
       }),
     );
@@ -106,7 +106,7 @@ describe("review screen", () => {
     renderRewrite("/rewrites/rw-1");
     expect(await screen.findByText(/could not raise your match rate/)).toBeInTheDocument();
     expect(screen.queryByText("If you accept everything:")).toBeNull();
-    expect(screen.getByRole("region", { name: "Requirements your resume does not show" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Missing skills you may have" })).toBeInTheDocument();
     expect(screen.getByText(/Related to Docker in your resume/)).toBeInTheDocument();
   });
 

@@ -1,9 +1,13 @@
 """Trust gate (plan 16b): decides whether a resume structure is reliable enough to rewrite."""
 
+import logging
+
 from app.checks.dates import date_ranges
 from app.rewrite import config
 from app.rewrite.language import is_english
-from app.schemas import ParsedDocument, ResumeModel, TrustIssue, TrustReport
+from app.schemas import ParsedDocument, ResumeModel, Section, TrustIssue, TrustReport
+
+log = logging.getLogger(__name__)
 
 MSG = {
     "no_experience_section": "No experience section was found.",
@@ -15,18 +19,41 @@ MSG = {
     "resume_too_short": "The resume has too little text.",
     "unsupported_language": "Tailored resumes are only available for resumes written in English.",
     "entry_fields_unclear": "Many experience entries have no clear title or company.",
+    "experience_promoted": (
+        "A job listed under a non-standard heading was treated as work experience."
+    ),
+    "experience_not_promoted": (
+        "A block that looks like a job was left out of work experience "
+        "because it could not be read reliably."
+    ),
     "no_skills_section": "No skills section was found.",
     "no_summary": "No summary was found.",
     "no_education": "No education section was found.",
 }
 
 
-def _wrong_section(doc: ParsedDocument) -> bool:
+def _without_promoted(doc: ParsedDocument, model: ResumeModel, sec: Section, si: int) -> str:
+    """Section body with the spans promoted to experience cut out."""
+    cuts = sorted(
+        (sp.start, sp.end)
+        for sid, sp in model.spans.items()
+        if model.section_overrides.get(sid) == "experience" and sp.section_index == si
+    )
+    out, pos = [], sec.start
+    for a, e in cuts:
+        if a >= pos:
+            out.append(doc.text[pos:a])
+            pos = e
+    out.append(doc.text[pos : sec.end])
+    return "".join(out)
+
+
+def _wrong_section(doc: ParsedDocument, model: ResumeModel) -> bool:
     total = max(len(doc.text), 1)
-    for sec in doc.sections:
+    for si, sec in enumerate(doc.sections):
         if sec.kind == "experience":
             continue
-        body = doc.text[sec.start : sec.end]
+        body = _without_promoted(doc, model, sec, si)
         if (
             len(date_ranges(body)) >= config.WRONG_SECTION_MIN_RANGES
             and len(body) / total > config.WRONG_SECTION_MIN_SHARE
@@ -39,11 +66,11 @@ def assess_trust(resume: ParsedDocument, model: ResumeModel) -> TrustReport:
     blockers: list[str] = []
     warnings: list[str] = []
     entries = model.experience
-    if not any(s.kind == "experience" for s in resume.sections) or not entries:
+    if not entries:
         blockers.append("no_experience_section")
     elif not any(e.dates for e in entries):
         blockers.append("no_dated_entries")
-    if _wrong_section(resume):
+    if _wrong_section(resume, model):
         blockers.append("experience_in_wrong_section")
     if "column_order_uncertain" in resume.warnings:
         blockers.append("column_order_uncertain")
@@ -59,6 +86,11 @@ def assess_trust(resume: ParsedDocument, model: ResumeModel) -> TrustReport:
         unclear = sum(1 for e in entries if e.title is None or e.company is None)
         if unclear / len(entries) > config.ENTRY_UNCLEAR_SHARE:
             warnings.append("entry_fields_unclear")
+    if any(e.promoted for e in entries):
+        warnings.append("experience_promoted")
+    if model.promotion_skipped:
+        warnings.append("experience_not_promoted")
+        log.info("promote_skipped=%s", ",".join(model.promotion_skipped))
     kinds = {s.kind for s in resume.sections}
     if "skills" not in kinds or not model.skills:
         warnings.append("no_skills_section")

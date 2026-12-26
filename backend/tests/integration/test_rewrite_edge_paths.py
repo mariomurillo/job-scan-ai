@@ -95,7 +95,8 @@ def test_fact_rejected_when_regeneration_fails_verification(
 
     monkeypatch.setattr(rewrite_service, "rebuild", boom)
     r = c.post(f"{P}/rewrites/{rw['id']}/facts",
-               json={"canonical": gap, "target": "skills", "attested": True})  # fmt: skip
+               json={"canonical": gap, "target": "skills", "entry_ids": ["e1"],
+                     "attested": True})  # fmt: skip
     assert r.status_code == 422 and r.json()["error"]["code"] == "fact_rejected"
     monkeypatch.setattr(rewrite_service, "rebuild", real)
     assert c.get(f"{P}/rewrites/{rw['id']}").json()["user_facts"] == []

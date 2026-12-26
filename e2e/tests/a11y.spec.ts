@@ -43,7 +43,7 @@ test("rewrite start, blocker, review and fact form have no serious a11y violatio
   await page.goBack();
   await generate(page);
   expect(await seriousViolations(page), "RewriteReview").toEqual([]);
-  await page.getByRole("button", { name: "I have this experience: Terraform" }).click();
+  await page.getByRole("button", { name: "I have used this: Terraform" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await seriousViolations(page), "UserFactForm").toEqual([]);
 });

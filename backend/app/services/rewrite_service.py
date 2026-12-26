@@ -16,8 +16,9 @@ from app.llm.base import TextCompleter
 from app.llm.keys import KeyStore
 from app.llm.registry import PROVIDERS
 from app.llm.settings_store import resolve
-from app.rewrite import assess_trust
+from app.rewrite import assess_trust, config
 from app.rewrite.engine import generate_draft
+from app.rewrite.fact_revalidate import revalidate_facts
 from app.rewrite.fit_pages import refresh
 from app.rewrite.llm_step import LlmOutcome, apply_llm_edits
 from app.rewrite.render import render_text
@@ -113,6 +114,13 @@ def _generate(  # type: ignore[no-untyped-def]
     assert resume is not None
     doc, model = src.load_source(resume, settings)
     job, ex = src.load_job(scan)
+    return _run(scan, resume, doc, model, job, ex, options, facts, location)
+
+
+def _run(  # type: ignore[no-untyped-def]
+    scan, resume, doc, model, job, ex, options: RewriteOptions,
+    facts: list[UserFact] | None = None, location: UserLocation | None = None,
+):  # fmt: skip
     result = generate_draft(
         doc, model, job, options, ex, user_facts=facts or (), user_location=location
     )
@@ -172,9 +180,10 @@ def _set_llm_meta(row: Rewrite, rejected: int) -> None:
 
 
 def _copied_facts(
-    db: Session, body: RewriteCreate, resume_id: str, base: ResumeDraft, model: ResumeModel
-) -> tuple[list[UserFact], list[str], int]:
-    """Facts of another draft of the same resume, revalidated one by one (plan 16c2).
+    db: Session, body: RewriteCreate, resume_id: str, base: ResumeDraft,
+    model: ResumeModel, job: JobAnalysis,
+) -> tuple[list[UserFact], list[str], int]:  # fmt: skip
+    """Facts of another draft of the same resume, revalidated one by one (plans 16c2, 18c2).
 
     Also returns the facts limit to carry over (the source's, bounded by the hard max)."""
     if not body.copy_facts_from:
@@ -186,10 +195,16 @@ def _copied_facts(
     kept: list[UserFact] = []
     warns: list[str] = []
     limit = min(max(other.max_facts or DEFAULT_MAX_FACTS, DEFAULT_MAX_FACTS), HARD_MAX_FACTS)
-    for f in store.load(other).facts:
+    loaded = store.load(other)
+    for f in loaded.facts:
         try:
-            kept.append(validate_fact(f, base, model, kept, f.created_at, limit))
-        except AppError:
+            if f.needs_entry:
+                raise AppError("fact_entry_required", "needs an experience", 422)
+            good, gone = revalidate_facts([f], loaded.model, model, job)
+            if gone:
+                raise AppError("fact_dropped", "stale fact", 422)
+            kept.append(validate_fact(good[0], base, model, job, kept, f.created_at, limit))
+        except Exception:  # noqa: BLE001  (a stored fact never causes a 500)
             warns.append("fact_dropped")
     return kept, warns, limit
 
@@ -258,7 +273,7 @@ def create(
     comp = _completer(db, settings, keys) if body.use_llm else None
     options = _options(body)
     scan, resume, doc, model, job, ex, result = _generate(db, settings, scan_id, options)
-    facts, warns, limit = _copied_facts(db, body, resume.id, result.draft, model)
+    facts, warns, limit = _copied_facts(db, body, resume.id, result.draft, model, job)
     loc, loc_warns = _copied_location(db, body, resume.id, doc)
     warns = [*warns, *loc_warns]
     if facts or loc:
@@ -314,7 +329,7 @@ def view(db: Session, row: Rewrite, job=None, ex=None) -> RewriteOut:  # type: i
     ld.length, ld.pages = refresh(
         ld.length, ld.pages, ld.draft, ld.model, preview, ld.options.page_size
     )
-    out = store.to_out(ld, preview)
+    out = store.to_out(ld, preview, job)
     out.report_items = _report_items(db, row, ld, job, ex, preview)
     return out
 
@@ -367,8 +382,21 @@ def ensure_current(row: Rewrite, ld: Loaded, db: Session, settings: Settings) ->
     resume = db.get(Resume, row.resume_id)
     assert resume is not None
     _doc, model = src.load_source(resume, settings)
-    if model.model_dump_json() != row.model_json:
+    if ld.model.model_version < config.MODEL_VERSION:  # pre-plan-19 draft: stays usable
+        same = _legacy_dump(model) == _legacy_dump(ld.model)
+    else:
+        same = model.model_dump_json() == row.model_json
+    if not same:
         raise AppError("rewrite_outdated", "Regenerate this draft first.", 409)
+
+
+def _legacy_dump(model: ResumeModel) -> dict[str, object]:
+    """Model JSON without the plan-19 fields, to compare against a pre-19 stored model."""
+    out = model.model_dump(mode="json", exclude={"model_version", "section_overrides"})
+    out.pop("promotion_skipped", None)
+    for e in out["experience"]:
+        e.pop("promoted", None)
+    return out
 
 
 def lock_check(row: Rewrite) -> None:
@@ -401,17 +429,53 @@ def regenerate(db: Session, settings: Settings, rid: str) -> RewriteOut:
 _KEEP: object = object()  # `rebuild` default: keep the stored location
 
 
+def _build_with_facts(  # type: ignore[no-untyped-def]
+    db: Session, settings: Settings, row: Rewrite, ld: Loaded, facts: list[UserFact],
+    loc: UserLocation | None, must_keep: str | None,
+):  # fmt: skip
+    """Revalidate `facts` (R3) and generate; returns the engine tuple, kept facts, dropped ids."""
+    scan = store.get_scan(db, row.scan_id)
+    resume = db.get(Resume, scan.resume_id)
+    assert resume is not None
+    doc, model = src.load_source(resume, settings)
+    job, ex = src.load_job(scan)
+    kept, dropped = revalidate_facts(facts, ld.model, model, job)
+
+    def run(fs: list[UserFact]):  # type: ignore[no-untyped-def]
+        return _run(scan, resume, doc, model, job, ex, ld.options, fs, loc)
+
+    try:
+        out = run(kept)
+    except AppError as exc:
+        if exc.code != "rewrite_failed_verification" or not kept or must_keep:
+            raise
+        dropped, kept = [*dropped, *(f.id for f in kept)], []
+        out = run(kept)
+    live = {i.user_fact_id for i in out[-1].draft.items if i.op == "user_fact"}
+    gone = [f.id for f in kept if f.id not in live]
+    if gone:  # the verifier reverted it or there was nowhere to put it: once, no loop
+        kept = [f for f in kept if f.id in live]
+        dropped = [*dropped, *gone]
+        out = run(kept)
+    return out, kept, dropped
+
+
 def rebuild(
     db: Session, settings: Settings, row: Rewrite, facts: list[UserFact],
-    location: UserLocation | None | object = _KEEP,
+    location: UserLocation | None | object = _KEEP, must_keep: str | None = None,
 ) -> RewriteOut:  # fmt: skip
-    """Regenerate with `facts`, keeping decisions of the changes whose id is unchanged."""
+    """Regenerate with `facts`, keeping decisions of the changes whose id is unchanged.
+
+    Facts are revalidated first; each one dropped adds a `fact_dropped` warning. If `must_keep`
+    (a just-added fact) is dropped, raises `fact_rejected` before anything is persisted."""
     ld = store.load(row)
     loc = ld.location if location is _KEEP else location
     assert loc is None or isinstance(loc, UserLocation)
-    scan, _res, doc, model, job, ex, result = _generate(
-        db, settings, row.scan_id, ld.options, facts, loc
-    )
+    out, kept_facts, dropped_ids = _build_with_facts(db, settings, row, ld, facts, loc, must_keep)
+    scan, _res, doc, model, job, ex, result = out
+    if must_keep and must_keep in dropped_ids:
+        raise AppError("fact_rejected", "This fact did not pass verification.", 422)
+    facts = kept_facts
     kept = [
         {"change_id": c.id, "decision": c.decision}
         for c in ld.draft.changes
@@ -431,14 +495,17 @@ def rebuild(
         except AppError:
             new = result.draft  # keep the fresh draft with its own defaults
     result.draft = new
-    dropped_llm = ["llm_edits_dropped"] if any(i.origin == "llm" for i in ld.draft.items) else []
+    dropped_llm = ["fact_dropped"] * len(dropped_ids)
+    if any(i.origin == "llm" for i in ld.draft.items):
+        dropped_llm.append("llm_edits_dropped")
     _fill(row, doc.text, model, result, ld.options, assess_trust(doc, model), facts, dropped_llm,
           loc, doc.contact.has_address)  # fmt: skip
     row.updated_at = now_iso()
     db.commit()
     logger.info(
-        "rewrite_id=%s regenerated changes=%d facts=%d", row.id, len(new.changes), len(facts)
-    )
+        "rewrite_id=%s regenerated changes=%d facts=%d facts_dropped=%d",
+        row.id, len(new.changes), len(facts), len(dropped_ids),
+    )  # fmt: skip
     return view(db, row, job, ex)
 
 

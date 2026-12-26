@@ -31,3 +31,38 @@ PROTECTED_RECENT_ENTRIES = 2
 MIN_BULLETS_PER_ENTRY = 2
 MAX_LENGTH_DROPS = 40
 DENSITY_CHANGE_ID = "c_density"
+
+# ---- Plan 19a2: promotion of job-shaped blocks under unknown headings ----
+PROMOTE_HEADING_DENY = frozenset(
+    {
+        "education", "academic", "academics", "training", "course", "courses", "coursework",
+        "certification", "certifications", "certificate", "certificates", "license",
+        "licenses", "project", "projects", "publication", "publications", "award", "awards",
+        "honor", "honors", "volunteer", "volunteering", "community", "reference",
+        "references", "interest", "interests", "hobbies", "language", "languages", "skill",
+        "skills", "conference", "conferences", "talks", "patent", "patents", "membership",
+        "memberships", "affiliation", "affiliations",
+    }
+)  # fmt: skip
+PROMOTE_HEADER_VETO = frozenset(
+    {
+        "bachelor", "bachelors", "master", "masters", "phd", "doctorate", "mba", "bsc",
+        "msc", "diploma", "degree", "gpa", "thesis", "coursework", "course", "bootcamp",
+        "certified", "certification", "certificate", "license", "volunteer", "scholarship",
+        "award", "reference", "references", "journal", "publication", "publications",
+        "training", "workshop", "born", "student", "exam",
+    }
+)  # fmt: skip
+PROMOTE_MAX_BLOCKS = 8
+# Plan 19c: DOCX/PDF text has no blank line before a heading drawn with paragraph spacing; a
+# virtual heading made only of these words is still accepted there (never for plain text).
+PROMOTE_SPACED_HEADING_WORDS = frozenset(
+    {
+        "additional", "information", "other", "experience", "activities", "professional",
+        "career", "highlights", "recent", "roles", "relevant", "selected", "current", "more",
+        "details", "history", "background", "positions", "work", "and",
+    }
+)  # fmt: skip
+
+# Plan 19b: bump when the structure model changes; older stored drafts show rewrite_outdated.
+MODEL_VERSION = 2

@@ -29,3 +29,12 @@ export const apiErr = (status: number, code: string, details?: Record<string, un
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+/** Opens the fact dialog for a gap of the (mocked) review screen. */
+export async function openFactDialog(skill = "Kubernetes") {
+  const { screen } = await import("@testing-library/react");
+  const userEvent = (await import("@testing-library/user-event")).default;
+  renderRewrite("/rewrites/rw-1");
+  await userEvent.click(await screen.findByRole("button", { name: `I have used this: ${skill}` }));
+  return screen.findByRole("dialog", { name: new RegExp(`Add "${skill}"`) });
+}

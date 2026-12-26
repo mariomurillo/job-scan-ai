@@ -15,6 +15,7 @@ from app.rewrite.config import (
 )
 from app.rewrite.explain import REASON_DROP_DUPLICATE_BULLET, REASON_DROP_LENGTH, REASON_KEEP
 from app.rewrite.normalize import squash
+from app.rewrite.recency import recency_ids
 from app.rewrite.relevance import bullet_relevance
 from app.schemas import Change, DraftItem, ResumeDraft, ResumeModel
 
@@ -111,7 +112,7 @@ def _by_relevance(
     draft: ResumeDraft, model: ResumeModel, weights: dict[str, float]
 ) -> list[DraftItem]:
     guard = _protected_spans(draft)
-    ids = [e.id for e in model.experience]
+    ids = recency_ids(model)
     old_first = list(reversed(ids))
     recent = set(ids[:PROTECTED_RECENT_ENTRIES])
     out: list[DraftItem] = []

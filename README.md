@@ -109,6 +109,19 @@ project names inside bullets: [docs/resume-generation.md](docs/resume-generation
 [docs/llm-providers.md](docs/llm-providers.md). Env: `RESUMATCH_LLM_RESUME_CONSENT` pre-grants
 resume-text consent for env-pinned remote providers. The review answers every warning of the report (words, estimated pages, address): it proposes removable bullet drops and a compact layout, lets you add your city and state or country, and says plainly what it cannot fix without inventing. PDF export needs `pip install -e "backend[pdf]"`.
 
+### Jobs under a non-standard heading
+If your current job sits under a heading like `Additional Information`, the generator recognises it
+(only the generator: the scan report still warns about the heading), keeps it where it is, lets
+you declare skills on it and tells you in the review. Rules, limits and what is not promoted:
+[docs/resume-generation.md](docs/resume-generation.md). Old drafts ask to be regenerated once.
+
+### Declaring skills you really have
+The panel "Missing skills you may have" lets you declare a skill the job asks for and your resume
+does not show, choosing the experience(s) it belongs to (up to 3 for the skills list, one for a
+bullet; soft skills only as a bullet). It is stored as your own attested fact, never sent to an AI
+provider, and exported under "Added by you". Rules, the filter for AI-extracted skills and its
+known limits: [docs/resume-generation.md](docs/resume-generation.md).
+
 ## Testing
 ```bash
 make test        # backend pytest + frontend vitest

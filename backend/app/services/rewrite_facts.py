@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.errors import AppError
 from app.rewrite.user_facts import DEFAULT_MAX_FACTS, HARD_MAX_FACTS, validate_fact
-from app.rewrite_api_schemas import FactsLimitIn, FactsOut, RewriteOut
+from app.rewrite_api_schemas import FactsLimitIn, FactsOut, RewriteOut, UserFactOut
 from app.schemas import UserFact, UserFactIn
 from app.services import rewrite_service as svc
 from app.services import rewrite_store as store
@@ -17,7 +17,7 @@ logger = logging.getLogger("resumatch.rewrite")
 
 
 def list_facts(db: Session, rid: str) -> FactsOut:
-    return FactsOut(items=store.load(store.get_row(db, rid)).facts)
+    return FactsOut(items=[UserFactOut.of(f) for f in store.load(store.get_row(db, rid)).facts])
 
 
 def add_fact(db: Session, settings: Settings, rid: str, body: UserFactIn) -> RewriteOut:
@@ -26,15 +26,18 @@ def add_fact(db: Session, settings: Settings, rid: str, body: UserFactIn) -> Rew
     ld = store.load(row)
     svc.ensure_current(row, ld, db, settings)
     # facts are validated against the draft generated WITHOUT any user fact
-    *_, model, _job, _ex, base = svc._generate(db, settings, row.scan_id, ld.options)
-    fact = validate_fact(body, base.draft, model, ld.facts, now_iso(), row.max_facts)
+    *_, model, job, _ex, base = svc._generate(db, settings, row.scan_id, ld.options)
+    fact = validate_fact(body, base.draft, model, job, ld.facts, now_iso(), row.max_facts)
     try:
-        out = svc.rebuild(db, settings, row, [*ld.facts, fact])
+        out = svc.rebuild(db, settings, row, [*ld.facts, fact], must_keep=fact.id)
     except AppError as exc:
         if exc.code == "rewrite_failed_verification":
             raise AppError("fact_rejected", "This fact did not pass verification.", 422) from exc
         raise
-    logger.info("rewrite_id=%s fact_id=%s canonical=%s added", rid, fact.id, fact.canonical)
+    logger.info(
+        "rewrite_id=%s fact_id=%s canonical=%s target=%s entries=%d added",
+        rid, fact.id, fact.canonical, fact.target, len(fact.entry_ids),
+    )  # fmt: skip
     return out
 
 

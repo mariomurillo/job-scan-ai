@@ -72,7 +72,37 @@ class SourceOut(BaseModel):
 
 
 class GapOut(Gap):
-    fact_eligible: bool = False
+    fact_eligible: bool = False  # == len(allowed_targets) > 0
+    allowed_targets: list[Literal["skills", "bullet"]] = Field(default_factory=list)
+    required: bool = False  # the JD lists the skill in a required section
+
+
+class EntryOption(BaseModel):
+    id: str
+    label: str
+
+
+class UserFactOut(BaseModel):
+    """What the client sees of a UserFact; never the entry fingerprints (plan 18d)."""
+
+    id: str
+    canonical: str
+    display: str
+    target: Literal["skills", "bullet"]
+    entry_ids: list[str]
+    statement: str | None
+    attested: bool
+    has_number: bool
+    needs_entry: bool
+    created_at: str
+
+    @classmethod
+    def of(cls, f: UserFact) -> "UserFactOut":
+        return cls(
+            id=f.id, canonical=f.canonical, display=f.display or f.canonical, target=f.target,
+            entry_ids=list(f.entry_ids), statement=f.statement, attested=f.attested,
+            has_number=f.has_number, needs_entry=f.needs_entry, created_at=f.created_at,
+        )  # fmt: skip
 
 
 class FactsLimit(BaseModel):
@@ -100,7 +130,8 @@ class RewriteOut(BaseModel):
     dropped: list[str]
     gaps: list[GapOut]
     implied: list[ImpliedSkill]
-    user_facts: list[UserFact] = Field(default_factory=list)
+    user_facts: list[UserFactOut] = Field(default_factory=list)
+    entry_options: list[EntryOption] = Field(default_factory=list)
     facts_limit: FactsLimit = Field(
         default_factory=lambda: FactsLimit(current=10, default=10, hard_max=50)
     )
@@ -165,4 +196,4 @@ def span_out(sp: SourceSpan) -> SpanOut:
 
 
 class FactsOut(BaseModel):
-    items: list[UserFact]
+    items: list[UserFactOut]
