@@ -70,6 +70,7 @@ test("a metadata address is rejected under the field", async ({ page }) => {
   await page.goto("/settings");
   await page.getByLabel("OpenAI-compatible").check();
   await page.getByLabel("Base URL").fill("http://169.254.169.254/v1");
+  await page.getByLabel("Model", { exact: true }).fill("e2e-model");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("This URL is not allowed.")).toBeVisible();
   await expect(page.getByLabel("Base URL")).toHaveAttribute("aria-invalid", "true");
