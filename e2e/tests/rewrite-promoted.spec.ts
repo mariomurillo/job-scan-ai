@@ -26,7 +26,7 @@ test("a current job under 'Additional Information' is promoted, can take a skill
   const text = zipEntry(docx, "word/document.xml").replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "");
   expect(text.split(STMT).length - 1).toBe(1);
   expect(text.split("Globex Inc").length - 1).toBe(1);
-  expect(text.indexOf("Lumen Works")).toBeLessThan(text.indexOf("Globex Inc"));
+  expect(text.indexOf("Globex Inc")).toBeLessThan(text.indexOf("Lumen Works"));
   expect(text.indexOf("Globex Inc")).toBeLessThan(text.indexOf(STMT));
 
   const rid = page.url().split("/").pop();

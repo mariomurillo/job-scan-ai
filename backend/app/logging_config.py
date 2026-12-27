@@ -92,9 +92,11 @@ def install_redaction(secrets: Callable[[], frozenset[str]] | None = None) -> No
 
 def configure_logging(level: str) -> None:
     normalized = level.upper()
-    numeric = getattr(logging, normalized, None)
-    if normalized not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
-        numeric = logging.INFO
+    numeric: int = (
+        getattr(logging, normalized)
+        if normalized in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+        else logging.INFO
+    )
     logging.basicConfig(
         level=numeric,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",

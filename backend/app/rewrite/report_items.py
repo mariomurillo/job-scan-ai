@@ -200,6 +200,8 @@ def _pages(c: Ctx, r: CheckResult) -> _Outcome:
     if pg.status == "too_long_unfixable":
         return "cannot_fix", "pages_unfixable", [], None, {"n": n}
     ids = [*pg.drop_change_ids, *([pg.density_change_id] if pg.density_change_id else [])]
+    if not ids and c.length is not None:
+        ids = list(c.length.drop_change_ids)
     found, pending, rejected = _drops(c, ids)
     if rejected:
         return "cannot_fix", "declined", found, None, {"n": n, "m": acc}

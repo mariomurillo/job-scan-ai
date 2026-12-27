@@ -32,8 +32,16 @@ class PreparedFactInsertion:
 
 
 def _revision(row: Rewrite) -> str:
-    fields = ("updated_at", "status", "model_json", "draft_json", "options_json",
-              "user_facts_json", "user_location_json", "max_facts")
+    fields = (
+        "updated_at",
+        "status",
+        "model_json",
+        "draft_json",
+        "options_json",
+        "user_facts_json",
+        "user_location_json",
+        "max_facts",
+    )
     raw = json.dumps([getattr(row, name) for name in fields], separators=(",", ":"))
     return hashlib.sha256(raw.encode()).hexdigest()
 
@@ -91,8 +99,11 @@ def add_fact(db: Session, settings: Settings, rid: str, body: UserFactIn) -> Rew
     if _revision(row) != before_revision or prepared_fact.draft_revision != before_revision:
         raise AppError("rewrite_outdated", "This draft changed. Review it and try again.", 409)
     try:
-        values = {col.name: getattr(candidate, col.name) for col in Rewrite.__table__.columns
-                  if col.name != "id"}
+        values = {
+            col.name: getattr(candidate, col.name)
+            for col in Rewrite.__table__.columns
+            if col.name != "id"
+        }
         result = db.execute(
             update(Rewrite)
             .where(

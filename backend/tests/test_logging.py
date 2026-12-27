@@ -29,8 +29,7 @@ def test_logs_have_ephemeral_request_id_but_not_cv_text(
     assert "scan_id" not in text
     assert (
         "event=http_request operation=http stage=complete outcome=success "
-        "method=POST route=/api/v1/scans status=201"
-        in text
+        "method=POST route=/api/v1/scans status=201" in text
     )
 
 
@@ -41,28 +40,29 @@ def test_request_ids_routes_and_unexpected_errors_are_safe(
 
     app = create_app(Settings(data_dir=tmp_path))
 
-    @app.get('/diagnostic/{resource}')
+    @app.get("/diagnostic/{resource}")
     def diagnostic(resource: str) -> None:
-        logging.getLogger('resumatch.test').info('event=diagnostic operation=test')
-        if resource == 'failure':
-            raise RuntimeError('PRIVATE_EXCEPTION_MARKER')
+        logging.getLogger("resumatch.test").info("event=diagnostic operation=test")
+        if resource == "failure":
+            raise RuntimeError("PRIVATE_EXCEPTION_MARKER")
 
     with TestClient(app, raise_server_exceptions=False) as client, caplog.at_level(logging.INFO):
+
         def send(value: str):
-            return client.get(f'/diagnostic/{value}?q=PRIVATE_QUERY_MARKER')
+            return client.get(f"/diagnostic/{value}?q=PRIVATE_QUERY_MARKER")
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first, second = list(pool.map(send, ['PRIVATE_PATH_MARKER', 'failure']))
+            first, second = list(pool.map(send, ["PRIVATE_PATH_MARKER", "failure"]))
         assert first.status_code == 200
         assert second.status_code == 500
-        assert first.headers['x-request-id'] != second.headers['x-request-id']
-        assert second.json()['error']['code'] == 'internal_error'
+        assert first.headers["x-request-id"] != second.headers["x-request-id"]
+        assert second.json()["error"]["code"] == "internal_error"
         lines = [record.getMessage() for record in caplog.records]
         for response in (first, second):
-            rid = response.headers['x-request-id']
-            assert any('event=diagnostic' in line and rid in line for line in lines)
-            assert any('route=/diagnostic/{resource}' in line and rid in line for line in lines)
-        text = '\n'.join(lines)
-        assert 'PRIVATE_PATH_MARKER' not in text
-        assert 'PRIVATE_QUERY_MARKER' not in text
-        assert 'PRIVATE_EXCEPTION_MARKER' not in text
+            rid = response.headers["x-request-id"]
+            assert any("event=diagnostic" in line and rid in line for line in lines)
+            assert any("route=/diagnostic/{resource}" in line and rid in line for line in lines)
+        text = "\n".join(lines)
+        assert "PRIVATE_PATH_MARKER" not in text
+        assert "PRIVATE_QUERY_MARKER" not in text
+        assert "PRIVATE_EXCEPTION_MARKER" not in text

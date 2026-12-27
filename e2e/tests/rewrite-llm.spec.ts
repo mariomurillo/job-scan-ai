@@ -15,7 +15,11 @@ test("without the AI option the provider is never called for the rewrite", async
   await useFake(page, "rewrite-evil");
   await scanPasted(page, rc("senior_spring.txt"), JOB_JAVA());
   const before = (await fakeCalls()).count;
-  await generate(page);
+  await openGenerate(page);
+  await page.getByLabel(/Improve the wording with AI/).uncheck();
+  await page.getByRole("button", { name: "Generate" }).click();
+  await page.waitForURL(/\/rewrites\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Review your improved CV" })).toBeVisible();
   expect((await fakeCalls()).count).toBe(before);
 });
 

@@ -55,16 +55,20 @@ def test_preflight_is_read_only_and_rejected_conflict_is_predictable(rw: TestCli
         db.close()
 
     conflict = {
-        "canonical": "communication", "target": "bullet", "entry_ids": ["e1"],
+        "canonical": "communication",
+        "target": "bullet",
+        "entry_ids": ["e1"],
         "statement": "Demonstrated communication skills by communicating with stakeholders "
-                     "and members of my team and other teams to implement requirements from the business.",
+        "and members of my team and other teams to implement requirements from the business.",
         "attested": True,
     }
     db = rw.app.state.session_factory()
     try:
         row = store.get_row(db, rid)
         with pytest.raises(AppError) as err:
-            prepare_fact_insertion(db, rw.app.state.settings, rid, UserFactIn.model_validate(conflict))
+            prepare_fact_insertion(
+                db, rw.app.state.settings, rid, UserFactIn.model_validate(conflict)
+            )
         assert err.value.code == "fact_rejected"
         assert (row.draft_json, row.user_facts_json, row.updated_at) == before
     finally:
