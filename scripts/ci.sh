@@ -30,4 +30,7 @@ echo "== e2e =="
   npx playwright test
 )
 
+echo "== context =="
+backend/.venv/bin/python scripts/build_context_index.py --check --warn-only
+
 echo "CI OK"

@@ -25,6 +25,7 @@ class RewriteOptions(BaseModel):
     fit_length: bool = True  # plan 17b/17c2: word range + page fit, every drop reviewable
     max_pages_hint: int = 2
     page_size: PageSize = DEFAULT_PAGE_SIZE  # type: ignore[assignment]
+    polish_user_facts: bool = True
 
     @model_validator(mode="after")
     def _condense_alias(self) -> "RewriteOptions":

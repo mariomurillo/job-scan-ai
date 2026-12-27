@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.errors import AppError
+from app.rewrite.effective import effective_items
 from app.rewrite.enforce import enforce_draft
 from app.rewrite.export import ExportFile, Format, export_draft
 from app.rewrite.export.density import density_of
@@ -42,6 +43,7 @@ def export(db: Session, settings: Settings, rid: str, fmt: Format) -> ExportFile
     )
     if checked.failed:
         raise AppError("rewrite_failed_verification", "The draft failed verification.", 422)
+    checked.items = effective_items(checked.items, ld.model, ld.facts, job)
     out = export_draft(
         checked,
         ld.model,
@@ -50,5 +52,5 @@ def export(db: Session, settings: Settings, rid: str, fmt: Format) -> ExportFile
         ld.options.page_size,
         density_of(checked),
     )
-    logger.info("rewrite_id=%s exported format=%s bytes=%d", row.id, fmt, len(out.data))
+    logger.info("event=export_completed operation=rewrite outcome=success")
     return out

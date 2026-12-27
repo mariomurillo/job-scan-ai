@@ -9,7 +9,9 @@ from page_helpers import corpus_texts
 from app.errors import AppError
 from app.rewrite.enforce import enforce_draft
 from app.rewrite.engine import generate_draft
-from app.rewrite.relevance import bullet_relevance
+from app.rewrite.explain import REASON_DROP_DUPLICATE_BULLET
+from app.rewrite.recency import chronological_entry_ids
+from app.rewrite.relevance import JobRelevanceScorer
 from app.rewrite.render import render_text
 from app.rewrite_api_schemas import RewritePatch
 from app.services.rewrite_decisions import apply_patch
@@ -79,6 +81,7 @@ def test_generated_drops_are_only_allowed_bullets_and_order_is_kept(n: int) -> N
     if not res.ok or res.draft is None:
         pytest.skip("refused")
     d = res.draft
+    scorer = JobRelevanceScorer.from_job(job)
     by = {i.id: i for i in d.items}
     for c in d.changes:
         if c.op != "drop":
@@ -86,10 +89,11 @@ def test_generated_drops_are_only_allowed_bullets_and_order_is_kept(n: int) -> N
         it = by[c.item_ids[0]]
         assert it.role == "bullet" and it.origin == "engine"
         assert it.sources and all(model.spans[s].kind == "bullet" for s in it.sources)
-        assert bullet_relevance(c.before or "", {}) == 0 or True
-        assert not any(ch.isdigit() for ch in (c.before or "")) or c.reason  # duplicates only
+        assert c.before
+        if c.reason != REASON_DROP_DUPLICATE_BULLET:
+            assert scorer.score_bullet(c.before).droppable
     kept = [i.entry_id for i in d.items if i.entry_id and i.role in ("entry_title", "bullet")]
-    order = [e.id for e in model.experience]
+    order = chronological_entry_ids(model)
     firsts = list(dict.fromkeys(kept))
     assert firsts == [e for e in order if e in firsts]
     for e in model.experience:

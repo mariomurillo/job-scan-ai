@@ -39,24 +39,30 @@ def test_pure_job_zone_roundtrip_no_double_experience(fmt: str) -> None:
     model, data = exported(fmt, cv(per=4, mixed=False))
     doc = reload(fmt, data)
     kinds = [s.kind for s in doc.sections]
-    assert kinds.count("experience") == 2 or len(exp_entries(doc)) == 4
+    assert kinds.count("experience") == 1
     assert len(exp_entries(doc)) == len(model.experience) == 4
     assert doc.text.count("Globex Inc") == 1
     assert doc.text.count("Jan 2022") == 1
-    assert doc.text.index("Company 1 Systems") < doc.text.index("Globex Inc")
+    assert doc.text.index("Globex Inc") < doc.text.index("Company 1 Systems")
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
 def test_mixed_zone_roundtrip_keeps_entries_and_order(fmt: str) -> None:
     model, data = exported(fmt, cv(per=2, mixed=True))
     doc = reload(fmt, data)
+    kinds = [s.kind for s in doc.sections]
+    assert kinds.count("experience") == 1
     assert len(exp_entries(doc)) == 4
     assert doc.text.count("Globex Inc") == 1
-    assert doc.text.index("Company 3 Systems") < doc.text.index("Globex Inc")
+    assert (
+        doc.text.index("Globex Inc")
+        < doc.text.index("Company 1 Systems")
+        < doc.text.index("Company 3 Systems")
+    )
     assert doc.text.count("Additional Information") == 1
 
 
 def test_render_text_keeps_document_position() -> None:
     doc, model, job, res = run(cv(per=4), JD_JAVA)
     out = render_text(res.draft, model, job, accepted_only=False)
-    assert out.index("Company 3 Systems") < out.index("Globex Inc")
+    assert out.index("Globex Inc") < out.index("Company 1 Systems") < out.index("Company 3 Systems")

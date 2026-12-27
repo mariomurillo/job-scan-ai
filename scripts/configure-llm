@@ -12,9 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # backend/tests/scripts/test_configure_llm.py fails if the two drift.
 PROVIDERS = [
     ("ollama", "Ollama (local)", None, "llama3.2", None),
-    ("gemini", "Google Gemini", "RESUMATCH_GEMINI_API_KEY", "gemini-3.5-flash-lite", "https://aistudio.google.com/apikey"),
-    ("anthropic", "Anthropic Claude", "RESUMATCH_ANTHROPIC_API_KEY", "claude-haiku-5-5", "https://console.anthropic.com/settings/keys"),
-    ("openai", "OpenAI", "RESUMATCH_OPENAI_API_KEY", "gpt-6-luna", "https://platform.openai.com/api-keys"),
+    ("gemini", "Google Gemini", "RESUMATCH_GEMINI_API_KEY", "gemini-2.5-flash", "https://aistudio.google.com/apikey"),
+    ("anthropic", "Anthropic Claude", "RESUMATCH_ANTHROPIC_API_KEY", "claude-haiku-4-5", "https://console.anthropic.com/settings/keys"),
+    ("openai", "OpenAI", "RESUMATCH_OPENAI_API_KEY", "gpt-4.1-mini", "https://platform.openai.com/api-keys"),
     ("openrouter", "OpenRouter", "RESUMATCH_OPENROUTER_API_KEY", None, "https://openrouter.ai/keys"),
     ("mistral", "Mistral AI", "RESUMATCH_MISTRAL_API_KEY", "mistral-small-latest", "https://console.mistral.ai/api-keys"),
     ("groq", "Groq", "RESUMATCH_GROQ_API_KEY", "openai/gpt-oss-20b", "https://console.groq.com/keys"),

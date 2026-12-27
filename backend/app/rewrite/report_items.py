@@ -15,6 +15,7 @@ from app.checks.recruiter import RECRUITER
 from app.checks.searchability import SEARCHABILITY
 from app.parsing import parse_resume
 from app.rewrite.config import DENSITY_CHANGE_ID
+from app.rewrite.explain import ORDER_BEFORE
 from app.rewrite.report_messages import MESSAGES
 from app.rewrite.types import LengthInfo, PagesInfo, ReportItem
 from app.schemas import CheckResult, JobAnalysis, ResumeDraft, UserLocation
@@ -102,7 +103,11 @@ def _cannot(key: str, action: str | None = None) -> Callable[[Ctx, CheckResult],
 
 def _format(key: str) -> Callable[[Ctx, CheckResult], _Outcome]:
     def rule(c: Ctx, r: CheckResult) -> _Outcome:
-        ids = [x.id for x in c.draft.changes if x.op == "normalize_format" and x.id != DENSITY_ID]
+        ids = [
+            x.id
+            for x in c.draft.changes
+            if x.op == "normalize_format" and x.id != DENSITY_ID and x.before != ORDER_BEFORE
+        ]
         return "fixed", key, ids, None, {}
 
     return rule

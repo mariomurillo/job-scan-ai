@@ -25,9 +25,16 @@ REASON_DENSITY = (
     "Slightly tighter spacing so the resume fits on fewer pages. The text is not changed "
     "and the font stays at 10 pt or larger."
 )
-DENSITY_BEFORE = "Standard spacing (11 pt, 20 mm margins)"
-DENSITY_AFTER = "Compact spacing (10.5 pt, 15 mm margins)"
+DENSITY_BEFORE = "Standard spacing (10.5 pt, 15 mm margins)"
+DENSITY_AFTER = "Compact spacing (10 pt, 12.7 mm margins)"
+ORDER_BEFORE = "non-standard section or chronological order"
+ORDER_AFTER = "canonical ATS section and reverse-chronological order"
 REASON_DROP = "No skill from the job posting is mentioned here and the draft is long."
+REASON_HYGIENE = "Normalized technical spelling, phrasing, or lead-verb grammar."
+REASON_INVERTED_METRIC = (
+    "Possible inverted metric: increasing response time/latency means slower performance. "
+    "Accept only if your optimization actually reduced it."
+)
 
 
 def imply_reason(anchor_display: str, why: str) -> str:

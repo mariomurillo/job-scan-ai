@@ -66,7 +66,7 @@ Run `scripts/configure-llm --provider X` again to replace a key, or `--remove --
 to delete it, then restart. Also revoke the key in the provider's console.
 
 ## 8. What is sent
-Only the job description text, truncated to 12,000 characters, plus a fixed instruction. Your
+For a standard scan, only the job description text, truncated to 12,000 characters, plus a fixed instruction. Your
 resume, name, email and phone are never sent. Remote providers need your consent (a checkbox
 in Settings); changing the URL clears it. Local targets (loopback, `localhost`,
 `host.docker.internal`) need none. Revoke consent by choosing "Disabled" or unticking it.
@@ -79,11 +79,20 @@ The optional AI wording of the improved CV is a different, larger disclosure and
 consent: **sending resume text**, given per provider and host (Settings, or the checkbox on the
 generate screen), cleared when the URL changes or consent is revoked. Env-only mode:
 `RESUMATCH_LLM_RESUME_CONSENT`. Local targets need none. Without it the API answers
-`409 resume_consent_required` and nothing is sent. Only bullet and summary text is sent, with
-name, email, phone, URLs, address and employer names replaced by markers before leaving the
-machine; entry dates, titles, education, skills lists, facts you add and file names are never
-included. Redaction is pattern based: client or project names inside a bullet can still
+`409 resume_consent_required` and nothing is sent. For a rewrite, the provider can receive the job description, bullets,
+summary, verified titles, skills and years of experience. This includes bullet statements
+copied from another draft unless you set `options.polish_user_facts=false`. The app masks
+detected personal details and employers locally. It excludes entry dates, education, file
+names, fact IDs and attestations. Redaction is pattern based: client or project names inside a bullet can still
 identify you (see [resume-generation.md](resume-generation.md)). Normal scans still send only the job description.
+
+When you request wording for a soft skill, the provider receives the skill name and your
+redacted note. If you choose to include context, it also receives the redacted excerpts
+shown in the preview for the selected experience. The app omits the full CV, other
+experiences, the job description and database identifiers. Remote providers require
+current consent for resume wording with that provider and host. Review the text before
+sending it. Pattern-based redaction can miss identifying details. The app checks the
+proposal against the current draft and adds it when you confirm and save it.
 
 ## 9. Threat model and limits
 Keys live in `.env` as plain text (mode `0600`, gitignored). Anyone who can read that file or

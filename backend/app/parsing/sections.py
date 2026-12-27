@@ -44,8 +44,13 @@ def _classify(line: str, prev_blank: bool, big: frozenset[str] = frozenset()) ->
         and re.search(r"[A-Z]", stripped)
     ):
         return "other"
-    # Typographic heading (set by the PDF parser): clearly larger than the body text.
-    if prev_blank and stripped in big and not re.search(r"[\d,@]", stripped):
+    # Typographic heading (set by the PDF/DOCX parser): clearly larger than the body text.
+    if (
+        prev_blank
+        and stripped in big
+        and not re.search(r"[\d,@]", stripped)
+        and not re.search(r"\w\s*[\u2013\u2014]\s*\w", stripped)
+    ):
         return "other"
     return None
 

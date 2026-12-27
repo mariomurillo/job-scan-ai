@@ -3,10 +3,13 @@
 import logging
 import re
 import time
+import uuid
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 
 logger = logging.getLogger("resumatch")
 
@@ -51,7 +54,6 @@ class RedactFilter(logging.Filter):
             msg = self.redact(record.getMessage())
             record.msg, record.args = msg, None
         if record.exc_info:
-            msg += "\n" + self.redact(logging.Formatter().formatException(record.exc_info))
             record.exc_info = None
             record.exc_text = None
             record.msg, record.args = msg, None
@@ -60,6 +62,11 @@ class RedactFilter(logging.Filter):
 
 _filter = RedactFilter()
 _installed = False
+_request_id: ContextVar[str | None] = ContextVar("resumatch_request_id", default=None)
+
+
+def current_request_id() -> str | None:
+    return _request_id.get()
 
 
 def install_redaction(secrets: Callable[[], frozenset[str]] | None = None) -> None:
@@ -74,17 +81,30 @@ def install_redaction(secrets: Callable[[], frozenset[str]] | None = None) -> No
     def make(*a: Any, **k: Any) -> logging.LogRecord:
         rec = old(*a, **k)
         _filter.filter(rec)
+        request_id = current_request_id()
+        if request_id and (rec.name.startswith("resumatch") or rec.name.startswith("app.")):
+            rec.msg = f"{rec.getMessage()} request_id={request_id}"
+            rec.args = None
         return rec
 
     logging.setLogRecordFactory(make)
 
 
 def configure_logging(level: str) -> None:
+    normalized = level.upper()
+    numeric = getattr(logging, normalized, None)
+    if normalized not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+        numeric = logging.INFO
     logging.basicConfig(
-        level=getattr(logging, level.upper(), logging.INFO),
+        level=numeric,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    logger.setLevel(getattr(logging, level.upper(), logging.INFO))
+    logger.setLevel(numeric)
+    # The application middleware emits the sole HTTP summary and never includes query data.
+    logging.getLogger("uvicorn.access").disabled = True
+    # Third-party debug output may contain URLs, headers or bodies.
+    for name in ("httpx", "httpcore", "urllib3"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def register_request_logging(app: FastAPI) -> None:
@@ -92,12 +112,42 @@ def register_request_logging(app: FastAPI) -> None:
     async def log_requests(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        request_id = uuid.uuid4().hex
+        token = _request_id.set(request_id)
         start = time.perf_counter()
         status = 500
         try:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception:
+                response = JSONResponse(
+                    {"error": {"code": "internal_error", "message": "Internal server error."}},
+                    status_code=500,
+                )
             status = response.status_code
+            response.headers["X-Request-ID"] = request_id
             return response
         finally:
-            ms = (time.perf_counter() - start) * 1000
-            logger.info("%s %s %s %.1fms", request.method, request.url.path, status, ms)
+            duration_ms = (time.perf_counter() - start) * 1000
+            route = request.scope.get("route")
+            route_path = getattr(route, "path", None) or "unknown"
+            # FastAPI may retain the nested router path without its fixed API prefix.
+            if route_path != "unknown" and request.url.path.startswith("/api/v1/"):
+                if not route_path.startswith("/api/v1/"):
+                    route_path = "/api/v1" + route_path
+            method = request.method
+            if method not in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}:
+                method = "OTHER"
+            if not (route_path.endswith("/health") and status < 400):
+                level = logging.ERROR if status >= 500 else logging.INFO
+                logger.log(
+                    level,
+                    "event=http_request operation=http stage=complete outcome=%s "
+                    "method=%s route=%s status=%d duration_ms=%.1f",
+                    "error" if status >= 500 else "success",
+                    method,
+                    route_path,
+                    status,
+                    duration_ms,
+                )
+            _request_id.reset(token)

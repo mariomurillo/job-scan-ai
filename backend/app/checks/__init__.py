@@ -51,7 +51,7 @@ def run_checks(resume: ParsedDocument, job: JobAnalysis) -> list[CheckResult]:
             try:
                 results.append(fn(resume, job))
             except Exception:  # a failing check must never break the scan
-                logger.exception("check %s failed", fn.__name__)
+                logger.warning("event=check_failed operation=scan stage=checks outcome=fallback")
                 results.append(
                     make(
                         f"{group}.{fn.__name__}",

@@ -28,7 +28,7 @@ def test_z2_languages_line_excluded() -> None:
         f"{HEAD}{EXP}Skills\nPython, Java\n\nAdditional Information\n{JOB1}Languages: English, Spanish\n"
     )
     p = find_promotions(d)
-    assert len(p.zones) == 1 and p.zones[0].heading is not None
+    assert len(p.zones) == 1 and p.zones[0].heading is None
     body = [d.text[a:b] for a, b in p.zones[0].blocks[0].body]
     assert body == ["- Led the platform team"]
 

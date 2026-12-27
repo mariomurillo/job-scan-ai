@@ -198,3 +198,23 @@ export interface LlmSettingsIn {
 export type LlmTestResult =
   | { ok: true; latency_ms: number; model: string }
   | { ok: false; code: string; message: string };
+
+export type ModelTier = "fast" | "balanced" | "quality";
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  tier: ModelTier;
+  recommended: boolean;
+  supports_json_schema: boolean;
+  is_reasoning: boolean;
+  context_length: number | null;
+}
+
+export interface ProviderModels {
+  provider: string;
+  source: "curated" | "live" | "curated_fallback";
+  supports_refresh: boolean;
+  warning: string | null;
+  models: ModelOption[];
+}

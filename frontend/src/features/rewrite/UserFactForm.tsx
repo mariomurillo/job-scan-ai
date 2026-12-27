@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
-import { useAddUserFact } from "../../api/rewriteHooks";
+import { suggestUserFact, type FactContextPreviewOut } from "../../api/rewrites";
+import { useAddUserFact, usePreviewUserFactContext } from "../../api/rewriteHooks";
 import type { EntryOption, FactTarget, FactsLimit, Gap } from "../../api/rewriteTypes";
 import Button from "../../components/Button";
 import { strings } from "../../strings";
 import { rewriteError } from "./errors";
 import EntryPicker, { MAX_ENTRIES } from "./EntryPicker";
 import FactsLimitNotice from "./FactsLimitNotice";
+import styles from "./DialogLayout.module.css";
 
 type Field = "statement" | "attested" | "entry" | "target" | "form";
 
@@ -25,27 +27,177 @@ const FORM_CODES = ["fact_limit", "fact_duplicate", "fact_unknown_skill", "rewri
 export default function UserFactForm({ rid, gap, entries, limit, count, onClose }: { rid: string; gap: Gap; entries: EntryOption[]; limit: FactsLimit; count: number; onClose: () => void }) {
   const t = strings.rewrite.facts;
   const add = useAddUserFact(rid);
+  const previewContext = usePreviewUserFactContext(rid);
   const allowed = gap.allowed_targets;
   const [target, setTarget] = useState<FactTarget>(allowed.includes("skills") || allowed.length === 0 ? "skills" : "bullet");
   const [entryIds, setEntryIds] = useState<string[]>([]);
   const [statement, setStatement] = useState("");
   const [attested, setAttested] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestContext, setSuggestContext] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [suggestionIsTemplate, setSuggestionIsTemplate] = useState(false);
+  const [suggestionRevision, setSuggestionRevision] = useState<string | undefined>();
+  const [contextMode, setContextMode] = useState<"note_only" | "selected_experience">("note_only");
+  const [contextPreview, setContextPreview] = useState<FactContextPreviewOut | null>(null);
+  const [previewInput, setPreviewInput] = useState<{ canonical: string; entryId: string; context: string } | null>(null);
+  const [shareApproved, setShareApproved] = useState(false);
+  const [suggestBusy, setSuggestBusy] = useState(false);
+  const [suggestError, setSuggestError] = useState("");
+  const suggestSeq = useRef(0);
+  const previewSeq = useRef(0);
   const [errs, setErrs] = useState<{ field: Field; text: string } | null>(null);
+  const previousCanonical = useRef(gap.canonical);
   const ref = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(document.activeElement);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("input")?.focus();
     const from = opener.current;
     return () => {
+      suggestSeq.current += 1;
       setTimeout(() => {
         const back = from instanceof HTMLElement && from.isConnected ? from : document.querySelector<HTMLElement>("#missing-skills");
         back?.focus();
       }, 0);
     };
   }, []);
+  useEffect(() => {
+    if (previousCanonical.current === gap.canonical) return;
+    previousCanonical.current = gap.canonical;
+    previewSeq.current += 1;
+    suggestSeq.current += 1;
+    setTarget(gap.allowed_targets.includes("skills") || gap.allowed_targets.length === 0 ? "skills" : "bullet");
+    setEntryIds([]);
+    setStatement("");
+    setAttested(false);
+    setSuggestOpen(false);
+    setSuggestContext("");
+    setSuggestion("");
+    setSuggestionRevision(undefined);
+    setSuggestBusy(false);
+    setSuggestError("");
+    setContextPreview(null);
+    setPreviewInput(null);
+    setShareApproved(false);
+    setContextMode("note_only");
+    setErrs(null);
+  }, [gap.canonical, gap.allowed_targets]);
   const pickTarget = (tg: FactTarget) => {
     setTarget(tg);
     if (tg === "bullet") setEntryIds((ids) => ids.slice(0, 1));
+  };
+  const changeEntries = (ids: string[]) => {
+    if (ids.join("\0") !== entryIds.join("\0")) {
+      previewSeq.current += 1;
+      suggestSeq.current += 1;
+      setSuggestion("");
+      setSuggestionRevision(undefined);
+      setSuggestError("");
+      setSuggestBusy(false);
+      setSuggestContext("");
+      setAttested(false);
+      setContextPreview(null);
+      setPreviewInput(null);
+      setShareApproved(false);
+    }
+    setEntryIds(ids);
+  };
+  const requestSuggestion = async () => {
+    const context = suggestContext.trim();
+    const entryId = entryIds[0];
+    if (!context) {
+      setSuggestError(t.suggestionContextRequired);
+      return;
+    }
+    if (!entryId) {
+      setSuggestError(t.errors.entry_required ?? t.suggestionError);
+      return;
+    }
+    const preview = contextPreview;
+    if (contextMode === "selected_experience") {
+      if (!preview || !previewInput || previewInput.entryId !== entryId || previewInput.context !== context || previewInput.canonical !== gap.canonical) {
+        setSuggestError(t.previewRequired);
+        return;
+      }
+      if (!shareApproved) {
+        setSuggestError(t.shareApprovalRequired);
+        return;
+      }
+      if (preview.requires_consent && !preview.consent_valid) {
+        setSuggestError(t.suggestionErrors.resume_consent_required ?? t.suggestionError);
+        return;
+      }
+    }
+    const seq = ++suggestSeq.current;
+    const canonical = gap.canonical;
+    setSuggestError("");
+    setSuggestion("");
+    setSuggestionRevision(undefined);
+    setSuggestBusy(true);
+    try {
+      const result = await suggestUserFact(rid, {
+        canonical,
+        entry_id: entryId,
+        context,
+        ...(contextMode === "selected_experience" ? {
+          context_mode: contextMode,
+          draft_revision: preview?.draft_revision,
+          preview_token: preview?.preview_token,
+          consent_to_share: true,
+        } : {}),
+      });
+      if (seq === suggestSeq.current) {
+        if (!result.verified || !result.draft_revision) {
+          setSuggestError(t.suggestionErrors[result.verification_code ?? ""] ?? t.unverifiedSuggestion);
+        } else {
+          setSuggestion(result.statement ?? "");
+          setSuggestionIsTemplate(result.source === "template");
+          setSuggestionRevision(result.draft_revision);
+        }
+      }
+    } catch (e) {
+      if (seq === suggestSeq.current) {
+        const code = e instanceof ApiError ? e.code : "";
+        if (["context_preview_invalid", "context_preview_outdated", "resume_consent_required"].includes(code)) {
+          setContextPreview(null);
+          setShareApproved(false);
+        }
+        setSuggestError(t.suggestionErrors[code] ?? t.suggestionError);
+      }
+    } finally {
+      if (seq === suggestSeq.current) setSuggestBusy(false);
+    }
+  };
+  const requestContextPreview = async () => {
+    const context = suggestContext.trim();
+    const entryId = entryIds[0];
+    if (!context || !entryId) {
+      setSuggestError(!context ? t.suggestionContextRequired : t.errors.entry_required ?? t.suggestionError);
+      return;
+    }
+    setSuggestError("");
+    const seq = ++previewSeq.current;
+    setContextPreview(null);
+    setPreviewInput(null);
+    setShareApproved(false);
+    setSuggestion("");
+    try {
+      const result = await previewContext.mutateAsync({ canonical: gap.canonical, entry_id: entryId, context, context_mode: "selected_experience" });
+      if (seq === previewSeq.current) {
+        setContextPreview(result);
+        setPreviewInput({ canonical: gap.canonical, entryId, context });
+      }
+    } catch (e) {
+      if (seq === previewSeq.current) {
+        const code = e instanceof ApiError ? e.code : "";
+        setSuggestError(t.suggestionErrors[code] ?? t.suggestionError);
+      }
+    }
+  };
+  const useSuggestion = () => {
+    setStatement(suggestion);
+    setAttested(false);
+    setErrs(null);
   };
 
   const submit = (ev: React.FormEvent) => {
@@ -58,11 +210,15 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
     if (bullet && statement.length > 240) return setErrs({ field: "statement", text: t.errors.fact_too_long ?? "" });
     setErrs(null);
     add.mutate(
-      { canonical: gap.canonical, target, entry_ids: entryIds, statement: bullet ? statement : null, attested },
+      { canonical: gap.canonical, target, entry_ids: entryIds, statement: bullet ? statement : null, attested, ...(bullet && suggestionRevision ? { expected_revision: suggestionRevision } : {}) },
       {
         onSuccess: onClose,
         onError: (e) => {
           const code = e instanceof ApiError ? e.code : "";
+          if (code === "rewrite_outdated") {
+            setSuggestionRevision(undefined);
+            setAttested(false);
+          }
           const api = e instanceof ApiError && e.field ? FIELD_OF_API[e.field] : undefined;
           const fallback: Field = code.startsWith("fact_") && !FORM_CODES.includes(code) ? "statement" : "form";
           let text = rewriteError(e);
@@ -76,7 +232,7 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
   const trap = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") return onClose();
     if (e.key !== "Tab") return;
-    const f = [...(ref.current?.querySelectorAll<HTMLElement>("input:not([disabled]),select,textarea,button:not([disabled])") ?? [])];
+    const f = [...(ref.current?.querySelectorAll<HTMLElement>("input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),a[href]") ?? [])];
     const first = f[0], last = f[f.length - 1];
     if (!first || !last) return;
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -86,41 +242,102 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
   const only = allowed.length === 1 ? allowed[0] : null;
   const targetOpts = (allowed.length ? allowed : (["skills", "bullet"] as FactTarget[]));
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.4)", display: "grid", placeItems: "center", zIndex: 50 }}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="fact-title" onKeyDown={trap} style={{ background: "var(--color-surface)", padding: "var(--space-4)", borderRadius: "var(--radius)", width: "min(520px, 92vw)", maxHeight: "90vh", overflow: "auto" }}>
-        <h2 id="fact-title" style={{ marginTop: 0 }}>{t.title(gap.display)}</h2>
-        <FactsLimitNotice rid={rid} limit={limit} count={count} idPrefix="dialog-limit" />
-        <form onSubmit={submit} noValidate>
-          <EntryPicker entries={entries} selected={entryIds} single={target === "bullet"} error={errs?.field === "entry" ? errs.text : undefined} onChange={setEntryIds} />
-          <fieldset aria-describedby={errs?.field === "target" ? "err-target" : undefined} style={{ border: 0, padding: 0 }}>
-            <legend>{t.whereLegend} *</legend>
-            {targetOpts.map((o) => (
-              <label key={o} style={{ display: "block" }}>
-                <input type="radio" name="where" checked={target === o} disabled={targetOpts.length === 1} onChange={() => pickTarget(o)} /> {o === "skills" ? t.whereSkills : t.whereBullet}
-              </label>
-            ))}
-            {only === "bullet" && <small>{gap.category === "soft" ? t.onlyBullet : t.noSkillsSection}</small>}
-            {target === "skills" && <p><small>{t.skillsNote}</small></p>}
-            {err("target")}
-          </fieldset>
-          {target === "bullet" && (
-            <div>
-              <label htmlFor="fact-statement">{t.statementLabel} *</label>
-              <textarea id="fact-statement" rows={3} maxLength={400} value={statement} onChange={(e) => setStatement(e.target.value)} aria-required="true" aria-invalid={errs?.field === "statement"} aria-describedby="err-statement" style={{ width: "100%" }} />
-              <small>{t.counter(statement.length)}</small>
-              {err("statement")}
-            </div>
-          )}
-          <label style={{ display: "block", margin: "8px 0" }}>
-            <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} aria-required="true" aria-invalid={errs?.field === "attested"} aria-describedby="err-attested" /> {t.attestLabel}
-          </label>
-          {err("attested")}
-          {errs?.field === "form" && !(count >= limit.current && errs.text === t.limit.reached(limit.current)) && err("form")}
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <Button onClick={onClose}>{t.cancel}</Button>
-            <Button variant="primary" type="submit" busy={add.isPending}>{t.submit}</Button>
-          </div>
-        </form>
+    <div className={styles.overlay}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="fact-title" onKeyDown={trap} className={styles.dialog}>
+        <header className={styles.dialogHeader}><h2 id="fact-title" style={{ marginTop: 0 }}>{t.title(gap.display)}</h2></header>
+        <div className={styles.dialogBody}>
+          <FactsLimitNotice rid={rid} limit={limit} count={count} idPrefix="dialog-limit" />
+          <form id="user-fact-form" onSubmit={submit} noValidate>
+            <EntryPicker entries={entries} selected={entryIds} single={target === "bullet"} error={errs?.field === "entry" ? errs.text : undefined} onChange={changeEntries} />
+            <fieldset aria-describedby={errs?.field === "target" ? "err-target" : undefined} style={{ border: 0, padding: 0 }}>
+              <legend>{t.whereLegend} *</legend>
+              {targetOpts.map((o) => (
+                <label key={o} style={{ display: "block" }}>
+                  <input type="radio" name="where" checked={target === o} disabled={targetOpts.length === 1} onChange={() => pickTarget(o)} /> {o === "skills" ? t.whereSkills : t.whereBullet}
+                </label>
+              ))}
+              {only === "bullet" && <small>{gap.category === "soft" ? t.onlyBullet : t.noSkillsSection}</small>}
+              {target === "skills" && <p><small>{t.skillsNote}</small></p>}
+              {err("target")}
+            </fieldset>
+            {target === "bullet" && (
+              <div>
+                <label htmlFor="fact-statement">{t.statementLabel} *</label>
+                <textarea id="fact-statement" rows={3} maxLength={400} value={statement} onChange={(e) => { setStatement(e.target.value); setSuggestionRevision(undefined); setAttested(false); }} aria-required="true" aria-invalid={errs?.field === "statement"} aria-describedby="err-statement" style={{ width: "100%" }} />
+                <small>{t.counter(statement.length)}</small>
+                {gap.category === "soft" && <div style={{ margin: "8px 0" }}>
+                  <Button type="button" aria-expanded={suggestOpen} onClick={() => {
+                    if (!suggestOpen) setSuggestContext(statement);
+                    previewSeq.current += 1;
+                    setSuggestOpen((open) => !open);
+                    setSuggestError("");
+                    setSuggestion("");
+                    setSuggestionRevision(undefined);
+                    setContextPreview(null);
+                    setShareApproved(false);
+                    suggestSeq.current += 1;
+                    setSuggestBusy(false);
+                  }}>{t.suggest}</Button>
+                </div>}
+                {gap.category === "soft" && suggestOpen && <section aria-label={t.suggest} style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", margin: "8px 0" }}>
+                  <label htmlFor="fact-suggest-context">{t.suggestionContextLabel}</label>
+                  <textarea id="fact-suggest-context" rows={2} maxLength={500} value={suggestContext} onChange={(e) => {
+                    if (e.target.value !== suggestContext) {
+                      previewSeq.current += 1;
+                      suggestSeq.current += 1;
+                      setSuggestion("");
+                      setSuggestionRevision(undefined);
+                      setSuggestBusy(false);
+                      setContextPreview(null);
+                      setPreviewInput(null);
+                      setShareApproved(false);
+                    }
+                    setSuggestContext(e.target.value);
+                    setSuggestError("");
+                  }} style={{ width: "100%" }} />
+                  <small>{t.suggestionContextHint}</small>
+                  <fieldset style={{ border: 0, padding: 0, margin: "8px 0" }}>
+                    <legend>{t.contextModeLegend}</legend>
+                    <label style={{ display: "block" }}><input type="radio" name="fact-context-mode" checked={contextMode === "note_only"} onChange={() => { previewSeq.current += 1; setContextMode("note_only"); setContextPreview(null); setPreviewInput(null); setShareApproved(false); setSuggestion(""); setSuggestionRevision(undefined); }} /> {t.noteOnlyChoice}</label>
+                    <label style={{ display: "block" }}><input type="radio" name="fact-context-mode" checked={contextMode === "selected_experience"} onChange={() => { previewSeq.current += 1; setContextMode("selected_experience"); setContextPreview(null); setPreviewInput(null); setShareApproved(false); setSuggestion(""); setSuggestionRevision(undefined); }} /> {t.experienceContextChoice}</label>
+                  </fieldset>
+                  <p><small>{t.suggestionPrivacy} <a href="/settings" target="_blank" rel="noopener noreferrer">{t.settingsLink}</a></small></p>
+                  {contextMode === "note_only" ? (
+                    <Button type="button" onClick={requestSuggestion} busy={suggestBusy} disabled={suggestBusy || entryIds.length !== 1}>{t.generateSuggestion}</Button>
+                  ) : (
+                    <>
+                      <Button type="button" onClick={requestContextPreview} busy={previewContext.isPending} disabled={previewContext.isPending || suggestBusy || entryIds.length !== 1}>{t.previewSharedContext}</Button>
+                      {contextPreview && <div aria-label={t.redactedPreviewTitle} style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", marginTop: 8 }}>
+                        <strong>{t.redactedPreviewTitle}</strong>
+                        <pre style={{ whiteSpace: "pre-wrap", font: "inherit" }}>{contextPreview.preview_text}</pre>
+                        <small>{contextPreview.provider === "ollama" || !contextPreview.requires_consent ? t.localContextNotice : t.remoteContextNotice}</small>
+                        {contextPreview.requires_consent && !contextPreview.consent_valid && <p role="alert">{t.suggestionErrors.resume_consent_required} <a href="/settings" target="_blank" rel="noopener noreferrer">{t.settingsLink}</a></p>}
+                        <label style={{ display: "block", margin: "8px 0" }}><input type="checkbox" checked={shareApproved} disabled={contextPreview.requires_consent && !contextPreview.consent_valid} onChange={(e) => setShareApproved(e.target.checked)} /> {t.shareApprovalLabel}</label>
+                        <Button type="button" onClick={requestSuggestion} busy={suggestBusy} disabled={suggestBusy || !shareApproved || (contextPreview.requires_consent && !contextPreview.consent_valid)}>{t.generateSuggestion}</Button>
+                      </div>}
+                    </>
+                  )}
+                  {suggestError && <div role="alert" style={{ color: "var(--color-fail)" }}>{suggestError}</div>}
+                  {suggestion && <div aria-live="polite" style={{ marginTop: 8 }}>
+                    <strong>{suggestionIsTemplate ? t.templateSuggestionPreview : t.suggestionPreview}</strong>
+                    <p>{suggestion}</p>
+                    <Button type="button" onClick={useSuggestion}>{t.useSuggestion}</Button>
+                  </div>}
+                </section>}
+                {err("statement")}
+              </div>
+            )}
+            <label style={{ display: "block", margin: "8px 0" }}>
+              <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} aria-required="true" aria-invalid={errs?.field === "attested"} aria-describedby="err-attested" /> {t.attestLabel}
+            </label>
+            {err("attested")}
+            {errs?.field === "form" && !(count >= limit.current && errs.text === t.limit.reached(limit.current)) && err("form")}
+          </form>
+        </div>
+        <div className={styles.dialogFooter}>
+          <Button onClick={onClose}>{t.cancel}</Button>
+          <Button variant="primary" type="submit" form="user-fact-form" busy={add.isPending}>{t.submit}</Button>
+        </div>
       </div>
     </div>
   );

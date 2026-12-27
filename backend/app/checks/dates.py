@@ -31,7 +31,7 @@ _DATE_RE = re.compile(
     re.IGNORECASE,
 )
 _SEP_RE = re.compile(r"\s*(?:-|\u2013|\u2014|to)\s*", re.IGNORECASE)
-_PRESENT_RE = re.compile(r"(?:present|current|now)\b", re.IGNORECASE)
+_PRESENT_RE = re.compile(r"(?:present|current(?:ly)?|now|ongoing|to\s+date)\b", re.IGNORECASE)
 
 GOOD_FORMATS = {"mm_yyyy", "mon_yyyy", "month_yyyy"}
 

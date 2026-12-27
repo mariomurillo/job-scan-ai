@@ -60,6 +60,12 @@ test("gemini flow: consent, test, enable", async () => {
   await user.click(enable);
   expect(await screen.findByText("Google Gemini is now enabled.")).toBeInTheDocument();
   expect(lastPut).toMatchObject({ provider: "gemini", target: "gemini", consent: true });
+  const resumeConsent = screen.getByRole("checkbox", { name: /redacted resume text/ });
+  expect(resumeConsent).not.toBeChecked();
+  await user.click(resumeConsent);
+  await user.click(screen.getByRole("button", { name: /^Save$/ }));
+  expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
+  expect(lastPut).toMatchObject({ target: "gemini", resume_consent: true });
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   expect(await screen.findByText(/Connected in 412 ms/)).toBeInTheDocument();
 });
@@ -82,7 +88,7 @@ test("server 409 consent_required shows an error", async () => {
   const user = userEvent.setup();
   renderSettings();
   await user.click(await screen.findByRole("radio", { name: /Google Gemini/ }));
-  await user.click(screen.getByRole("checkbox"));
+  await user.click(screen.getByRole("checkbox", { name: /job description text/ }));
   await user.click(screen.getByRole("button", { name: "Save and enable" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/Confirm that you understand/);
 });
@@ -106,11 +112,15 @@ test("azure fields and base URL change clears consent", async () => {
   expect(screen.getByLabelText("API version (optional)")).toBeInTheDocument();
   const url = screen.getByLabelText("Resource endpoint");
   await user.type(url, "https://x.openai.azure.com");
-  const box = screen.getByRole("checkbox");
+  const box = screen.getByRole("checkbox", { name: /job description text/ });
+  const resume = screen.getByRole("checkbox", { name: /redacted resume text/ });
   await user.click(box);
+  await user.click(resume);
   expect(box).toBeChecked();
+  expect(resume).toBeChecked();
   await user.type(url, "/");
   expect(box).not.toBeChecked();
+  expect(resume).not.toBeChecked();
 });
 
 test("ollama on host.docker.internal has no consent prompt", async () => {
@@ -168,4 +178,70 @@ describe("LlmNotice", () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement());
     expect(within(container).queryByRole("link")).toBeNull();
   });
+});
+
+test("env-locked provider still allows granting and revoking resume_consent in UI", async () => {
+  const s = initialLlmSettings();
+  s.provider = "gemini";
+  s.providers = s.providers.map((p) =>
+    p.id === "gemini"
+      ? { ...p, locked_fields: ["provider"], consent: true, resume_consent: false, usable: true }
+      : p,
+  );
+  setMockLlmSettings(s);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidateSpy = vi.spyOn(qc, "invalidateQueries");
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  const badges = await screen.findByLabelText("Active AI permissions");
+  expect(badges).toHaveTextContent("Scan AI: Active");
+  expect(badges).toHaveTextContent("Tailored CV AI: Permission required");
+
+  const resumeConsent = screen.getByRole("checkbox", { name: /redacted resume text/ });
+  expect(resumeConsent).toBeEnabled();
+  await user.click(resumeConsent);
+  await user.click(screen.getByRole("button", { name: /^Save$/ }));
+  expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
+  expect(lastPut).toMatchObject({ target: "gemini", resume_consent: true });
+  expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["rewrite-eligibility"] });
+});
+
+test("unchecking JD consent visually clears and disables resume_consent", async () => {
+  const user = userEvent.setup();
+  renderSettings();
+  await user.click(await screen.findByRole("radio", { name: /Google Gemini/ }));
+  const jdConsent = screen.getByRole("checkbox", { name: /job description text/ });
+  const resumeConsent = screen.getByRole("checkbox", { name: /redacted resume text/ });
+
+  expect(resumeConsent).toBeDisabled();
+  await user.click(jdConsent);
+  expect(resumeConsent).toBeEnabled();
+  await user.click(resumeConsent);
+  expect(resumeConsent).toBeChecked();
+
+  await user.click(jdConsent);
+  expect(resumeConsent).not.toBeChecked();
+  expect(resumeConsent).toBeDisabled();
+});
+
+test("model dropdown selection submits exact model ID on save", async () => {
+  const user = userEvent.setup();
+  renderSettings();
+  await user.click(await screen.findByRole("radio", { name: /Google Gemini/ }));
+  const modelSelect = await screen.findByLabelText("Model");
+  await user.selectOptions(modelSelect, "gemini-2.5-pro");
+  await user.click(screen.getByRole("checkbox", { name: /job description text/ }));
+  await user.click(screen.getByRole("button", { name: /^Save$/ }));
+  expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
+  expect(lastPut).toMatchObject({ target: "gemini", model: "gemini-2.5-pro" });
+
+  await user.click(screen.getByRole("radio", { name: /OpenRouter/ }));
+  expect(await screen.findByRole("combobox", { name: "Model" })).toBeInTheDocument();
 });

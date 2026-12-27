@@ -27,7 +27,7 @@ def get_extractor(resolved: ResolvedLlm) -> SkillExtractor:
     """Build the adapter for a resolved config; falls back to NullExtractor."""
     info = get_provider(resolved.provider)
     if info is None:
-        logger.warning("unknown llm provider=%r, using none", resolved.provider)
+        logger.warning("event=provider_resolution operation=llm outcome=unknown")
         return NullExtractor()
     if info.adapter == "none" or not resolved.usable:
         return NullExtractor()

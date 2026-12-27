@@ -15,8 +15,8 @@ from app.rewrite.config import (
 )
 from app.rewrite.explain import REASON_DROP_DUPLICATE_BULLET, REASON_DROP_LENGTH, REASON_KEEP
 from app.rewrite.normalize import squash
-from app.rewrite.recency import recency_ids
-from app.rewrite.relevance import bullet_relevance
+from app.rewrite.recency import chronological_entry_ids
+from app.rewrite.relevance import WeightsLike, score_bullet_detail
 from app.schemas import Change, DraftItem, ResumeDraft, ResumeModel
 
 Fits = Callable[[ResumeDraft], bool]
@@ -108,30 +108,29 @@ def _duplicates(draft: ResumeDraft) -> list[DraftItem]:
     return out
 
 
-def _by_relevance(
-    draft: ResumeDraft, model: ResumeModel, weights: dict[str, float]
-) -> list[DraftItem]:
+def _by_relevance(draft: ResumeDraft, model: ResumeModel, weights: WeightsLike) -> list[DraftItem]:
     guard = _protected_spans(draft)
-    ids = recency_ids(model)
+    ids = chronological_entry_ids(model)
     old_first = list(reversed(ids))
     recent = set(ids[:PROTECTED_RECENT_ENTRIES])
-    out: list[DraftItem] = []
-    for protected_pass in (False, True):
-        for eid in old_first:
-            if (eid in recent) != protected_pass:
+    cands: list[tuple[bool, float, int, int, DraftItem]] = []
+    for entry_pos, eid in enumerate(old_first):
+        is_recent = eid in recent
+        entry_items = list(reversed([i for i in draft.items if i.entry_id == eid]))
+        for bullet_pos, it in enumerate(entry_items):
+            if not _droppable(it) or set(it.sources) & guard:
                 continue
-            for it in reversed([i for i in draft.items if i.entry_id == eid]):
-                if not _droppable(it) or set(it.sources) & guard:
-                    continue
-                if bullet_relevance(it.text, weights) == 0:
-                    out.append(it)
-    return out
+            detail = score_bullet_detail(it.text, weights)
+            if detail.droppable:
+                cands.append((is_recent, detail.arch_bonus, entry_pos, bullet_pos, it))
+    cands.sort(key=lambda t: (t[1], t[0], t[2], t[3]))
+    return [t[4] for t in cands]
 
 
 def plan_drops(
     draft: ResumeDraft,
     model: ResumeModel,
-    weights: dict[str, float],
+    weights: WeightsLike,
     fits: Fits,
     reason: str = REASON_DROP_LENGTH,
     already: int = 0,

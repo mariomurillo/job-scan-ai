@@ -46,9 +46,11 @@ def test_golden_bullets() -> None:
     assert [m.spans[x].text for x in m.header][:1] == ["Alex Sample"]
     assert m.spans[m.header[0]].kind == "name"
     assert [m.spans[x].text for x in m.skills] == [
+        "Languages",
         "Python",
         "SQL",
         "Go",
+        "Tools",
         "Docker",
         "Kubernetes",
         "Git",

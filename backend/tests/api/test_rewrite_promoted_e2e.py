@@ -51,7 +51,7 @@ def test_fact_on_promoted_entry_exports_once(real: TestClient) -> None:
     real.patch(f"{P}/rewrites/{rid}", json={"accept_all": True})
     txt = real.post(f"{P}/rewrites/{rid}/export?format=txt").text
     assert txt.count(STMT) == 1 and txt.count("Globex Inc") == 1
-    assert txt.index("Initech") < txt.index("Globex Inc") < txt.index(STMT)
+    assert txt.index("Globex Inc") < txt.index(STMT) < txt.index("Acme Corp") < txt.index("Initech")
     docx_bytes = real.post(f"{P}/rewrites/{rid}/export?format=docx").content
     text = "\n".join(p.text for p in docx.Document(io.BytesIO(docx_bytes)).paragraphs)
     assert text.count(STMT) == 1 and text.count("Globex Inc") == 1

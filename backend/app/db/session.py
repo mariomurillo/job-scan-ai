@@ -17,7 +17,7 @@ def make_engine(settings: Settings) -> Engine:
     def _pragmas(dbapi_conn: Any, _record: Any) -> None:
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
-        cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute(f"PRAGMA journal_mode={settings.sqlite_journal_mode}")
         cur.close()
 
     return engine

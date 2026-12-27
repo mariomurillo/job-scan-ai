@@ -5,7 +5,9 @@ from noinv_helpers import OK_CASES, load, txt_of
 
 from app.parsing import parse_resume
 from app.rewrite import build_resume_model
+from app.rewrite.check_structure import CANONICAL_SECTION_ORDER
 from app.rewrite.enforce import enforce_draft
+from app.rewrite.recency import chronological_entry_ids
 
 PARAMS = pytest.mark.parametrize("case", OK_CASES, ids=[c.id for c in OK_CASES])
 
@@ -33,12 +35,22 @@ def test_output_keeps_entry_and_section_order(case) -> None:  # type: ignore[no-
     doc, model, job, draft = load(case)
     out_doc = parse_resume(None, None, txt_of(draft, model))
     out_model = build_resume_model(out_doc)
-    src = [model.spans[e.company].text.strip() for e in model.experience if e.company]
-    got = [out_model.spans[e.company].text.strip() for e in out_model.experience if e.company]
+    by_id = {e.id: e for e in model.experience}
+    src = [
+        " ".join(model.spans[by_id[eid].company].text.split())
+        for eid in chronological_entry_ids(model)
+        if by_id[eid].company
+    ]
+    got = [
+        " ".join(out_model.spans[e.company].text.split()) for e in out_model.experience if e.company
+    ]
     assert got == src
-    kinds = [x.kind for x in doc.sections]
-    new = [x.kind for x in out_doc.sections if x.kind in kinds]
-    assert new == kinds  # the only section that may be added is a new summary
+    src_kinds = {x.kind for x in doc.sections}
+    out_kinds = [x.kind for x in out_doc.sections]
+    assert list(dict.fromkeys(out_kinds)) == [
+        k for k in CANONICAL_SECTION_ORDER if k in set(out_kinds)
+    ]
+    assert set(out_kinds) - src_kinds <= {"summary"}  # the only section added is summary
 
 
 @PARAMS
@@ -52,13 +64,29 @@ def test_bullets_never_leave_their_entry(case) -> None:  # type: ignore[no-untyp
 @PARAMS
 def test_tampered_entry_swap_is_discarded(case) -> None:  # type: ignore[no-untyped-def]
     doc, model, job, draft = load(case)
-    by_entry = _blocks(draft, model, lambda i: i.entry_id if i.role in
-                       ("entry_title", "entry_company", "entry_dates", "entry_location", "bullet")
-                       else None)  # fmt: skip
-    first, second = [by_entry[e.id] for e in model.experience[:2]]
+    by_entry = _blocks(
+        draft,
+        model,
+        lambda i: (
+            i.entry_id
+            if i.role
+            in (
+                "entry_title",
+                "entry_company",
+                "entry_dates",
+                "entry_location",
+                "entry_tech_stack",
+                "bullet",
+            )
+            else None
+        ),
+    )
+    first, second = [by_entry[eid] for eid in chronological_entry_ids(model)[:2]]
     bad = _move(draft, first, second[-1] + 1)
     out = enforce_draft(bad, model, job, complete=True)
-    assert out.failed and out.items == []
+    assert (
+        out.failed and out.items == [] and "reordered_entries" in {v.code for v in out.violations}
+    )
 
 
 @PARAMS

@@ -30,6 +30,7 @@ class RewriteOptionsIn(BaseModel):
     surface_implied: bool = True
     allow_likely: bool = False
     page_size: PageSize = "A4"
+    polish_user_facts: bool = True
 
 
 class RewriteCreate(BaseModel):
@@ -115,6 +116,48 @@ class FactsLimitIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     max_facts: int
+
+
+class FactSuggestionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    canonical: str = Field(min_length=1, max_length=80)
+    entry_id: str = Field(min_length=1, max_length=128)
+    context: str = Field(min_length=1, max_length=500)
+    context_mode: Literal["note_only", "selected_experience"] = "note_only"
+    draft_revision: str | None = Field(default=None, max_length=128)
+    preview_token: str | None = Field(default=None, max_length=128)
+    consent_to_share: bool = False
+
+
+class FactContextPreviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    canonical: str = Field(min_length=1, max_length=80)
+    entry_id: str = Field(min_length=1, max_length=128)
+    context: str = Field(min_length=1, max_length=500)
+    context_mode: Literal["note_only", "selected_experience"]
+
+
+class FactContextPreviewOut(BaseModel):
+    entry_id: str
+    draft_revision: str
+    provider: str
+    context_mode: Literal["note_only", "selected_experience"]
+    note: str
+    selected_bullets: list[str] = Field(default_factory=list)
+    preview_text: str
+    requires_consent: bool = False
+    consent_valid: bool = True
+    preview_token: str
+
+
+class FactSuggestionOut(BaseModel):
+    statement: str
+    source: Literal["ai", "template"] = "ai"
+    verified: bool = False
+    draft_revision: str | None = None
+    verification_code: str | None = None
 
 
 class RewriteOut(BaseModel):

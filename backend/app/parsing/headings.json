@@ -58,6 +58,14 @@
   "licenses",
   "licenses & certifications",
   "licenses and certifications",
+  "certifications & training",
+  "certifications and training",
+  "training & certifications",
+  "training and certifications",
+  "certifications, training & awards",
+  "certifications, training and awards",
+  "certifications & awards",
+  "certifications and awards",
   "courses",
   "certificates"
  ],
@@ -72,6 +80,9 @@
   "interests",
   "references",
   "volunteer work",
-  "volunteer experience"
+  "volunteer experience",
+  "additional information",
+  "other information",
+  "additional details"
  ]
 }

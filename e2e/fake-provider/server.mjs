@@ -32,6 +32,14 @@ const server = createServer((req, res) => {
       }
       // Rewrite wording step (plan 16d): the prompt carries a `DATA:` JSON block of bullets.
       const prompt = String(body?.messages?.[0]?.content ?? "");
+      if (body?.response_format?.json_schema?.name === "soft_skill_statement"
+          || prompt.startsWith("Write one concise English resume sentence")) {
+        const retrying = prompt.includes("Use a simpler sentence");
+        const statement = body.model === "soft-skill-duplicate" && !retrying
+          ? "Demonstrated communication skills by communicating release changes to the team before each release."
+          : "Demonstrated communication skills by explaining release changes to the team before each release.";
+        return json(res, 200, { choices: [{ message: { content: JSON.stringify({ statement }) } }] });
+      }
       if (prompt.includes("\n\nDATA:\n")) {
         const data = JSON.parse(prompt.split("\n\nDATA:\n")[1]);
         const it = (data.items ?? []).find((i) => !i.locked);

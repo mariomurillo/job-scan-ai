@@ -109,3 +109,17 @@ class Rewrite(Base):
     applied_resume_id: Mapped[str | None] = mapped_column(
         String, ForeignKey("resumes.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class LlmJdCache(Base):
+    """Bounded deterministic cache of JD skill extractions (no resume data or secrets)."""
+
+    __tablename__ = "llm_jd_cache"
+    __table_args__ = (Index("ix_llm_jd_cache_created_at", "created_at"),)
+
+    cache_key: Mapped[str] = mapped_column(String, primary_key=True)
+    provider: Mapped[str] = mapped_column(String, nullable=False)
+    model: Mapped[str] = mapped_column(String, nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String, nullable=False)
+    skills_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(String, nullable=False)

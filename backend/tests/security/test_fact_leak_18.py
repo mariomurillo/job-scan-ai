@@ -1,4 +1,4 @@
-"""Plan 18f: facts never reach the provider or the logs (synthetic data only)."""
+"""Confirmed-fact privacy in provider requests and logs (synthetic data only)."""
 
 import json
 import logging
@@ -31,7 +31,12 @@ class Spy:
         return {"candidates": [{"content": {"parts": [{"text": json.dumps(out)}]}}]}
 
 
-def flow(tmp_path: Path, mp: pytest.MonkeyPatch) -> tuple[Spy, dict, list[str]]:  # type: ignore[type-arg]
+def flow(
+    tmp_path: Path,
+    mp: pytest.MonkeyPatch,
+    *,
+    polish_user_facts: bool = True,
+) -> tuple[Spy, dict, list[str]]:  # type: ignore[type-arg]
     c = make(tmp_path, G)
     go_remote(c, resume=True)
     spy = Spy(mp)
@@ -51,7 +56,10 @@ def flow(tmp_path: Path, mp: pytest.MonkeyPatch) -> tuple[Spy, dict, list[str]]:
     ]
     fid = reply[0].json()["user_facts"][0]["id"]
     n = len(spy.bodies)
-    got = c.post(f"{P}/scans/{sid}/rewrite", json={"use_llm": True, "copy_facts_from": rid})
+    got = c.post(f"{P}/scans/{sid}/rewrite", json={
+        "use_llm": True, "copy_facts_from": rid,
+        "options": {"polish_user_facts": polish_user_facts},
+    })  # fmt: skip
     assert got.status_code == 201, got.text[:300]
     assert got.json()["user_facts"], "facts must be copied"
     rid = got.json()["id"]
@@ -62,14 +70,23 @@ def flow(tmp_path: Path, mp: pytest.MonkeyPatch) -> tuple[Spy, dict, list[str]]:
     return spy, {"n": n, "fps": got.json()["user_facts"]}, labels
 
 
-def test_provider_bodies_never_carry_facts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    spy, info, labels = flow(tmp_path, monkeypatch)
+@pytest.mark.parametrize("polish_user_facts", [True, False])
+def test_provider_receives_only_permitted_fact_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, polish_user_facts: bool
+) -> None:
+    spy, info, labels = flow(tmp_path, monkeypatch, polish_user_facts=polish_user_facts)
     after = "\n".join(spy.bodies[info["n"] :])
     assert after, "the regenerate must have called the provider"
-    assert STMT not in after and "Provisioned cloud" not in after
+    assert (STMT in after) is polish_user_facts
     assert "entry_ids" not in after and "entry_fps" not in after and "attested" not in after
     assert all(lb not in after for lb in labels)
-    assert "query optimization" not in after.lower().replace("query optimization work", "")
+    for raw in spy.bodies[info["n"] :]:
+        payload = json.loads(raw)
+        text = payload["contents"][0]["parts"][0]["text"]
+        if "DATA:\n" in text:
+            data = json.loads(text.split("DATA:\n", 1)[1])
+            non_jd = {k: v for k, v in data.items() if k not in ("jd_target", "job_description")}
+            assert "query optimization" not in json.dumps(non_jd).lower()
 
 
 def test_logs_never_carry_facts(

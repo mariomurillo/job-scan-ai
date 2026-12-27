@@ -7,6 +7,7 @@ import { errorMessage, strings } from "../../strings";
 import css from "../../pages/SettingsPage.module.css";
 import ConsentBox from "./ConsentBox";
 import KeyStatus from "./KeyStatus";
+import ModelSelect from "./ModelSelect";
 import TestConnection from "./TestConnection";
 
 type Props = { info: ProviderInfo; state: ProviderState; settings: LlmSettings };
@@ -28,6 +29,7 @@ export default function ProviderForm({ info, state, settings }: Props) {
   const [baseUrl, setBaseUrl] = useState(state.base_url ?? info.default_base_url ?? "");
   const [apiVersion, setApiVersion] = useState(state.extra?.api_version ?? "");
   const [consent, setConsent] = useState(state.consent);
+  const [resumeConsent, setResumeConsent] = useState(state.resume_consent);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
@@ -40,20 +42,35 @@ export default function ProviderForm({ info, state, settings }: Props) {
   const savedModel = state.model ?? info.default_model ?? "";
   const savedUrl = state.base_url ?? info.default_base_url ?? "";
   const dirty =
-    model !== savedModel || baseUrl !== savedUrl || apiVersion !== (state.extra?.api_version ?? "") || consent !== state.consent;
+    model !== savedModel || baseUrl !== savedUrl || apiVersion !== (state.extra?.api_version ?? "") ||
+    consent !== state.consent || (remote && resumeConsent !== state.resume_consent);
   const keyMissing = state.needs_key === "required" && !state.key_configured;
   const modelMissing = !info.default_model && !model.trim();
   const consentMissing = remote && !consent;
   const active = settings.provider === info.id;
 
   useEffect(() => {
+    setConsent(state.consent);
+  }, [state.consent]);
+
+  useEffect(() => {
+    setResumeConsent(state.resume_consent);
+  }, [state.resume_consent]);
+
+  useEffect(() => {
     if (okMsg || formError) statusRef.current?.focus();
   }, [okMsg, formError]);
+
+  const onConsent = (checked: boolean) => {
+    setConsent(checked);
+    if (!checked) setResumeConsent(false);
+  };
 
   const onBaseUrl = (v: string) => {
     setBaseUrl(v);
     setUrlError(null);
     setConsent(false);
+    setResumeConsent(false);
   };
 
   const submit = (activate: boolean) => {
@@ -62,12 +79,16 @@ export default function ProviderForm({ info, state, settings }: Props) {
     setOkMsg(null);
     save.mutate(
       {
-        provider: activate ? info.id : settings.provider,
+        provider: activate ? info.id : undefined,
         target: info.id,
-        model: model.trim() || null,
-        base_url: info.base_url_editable ? baseUrl.trim() || null : undefined,
+        model: locked("model") ? undefined : model.trim() || null,
+        base_url: info.base_url_editable && !locked("base_url") ? baseUrl.trim() || null : undefined,
         extra: isAzure ? { api_version: apiVersion.trim() } : undefined,
-        consent: remote ? consent : undefined,
+        consent: remote && !locked("consent") ? consent : undefined,
+        resume_consent:
+          remote && !locked("resume_consent") && resumeConsent !== state.resume_consent
+            ? resumeConsent
+            : undefined,
       },
       {
         onSuccess: () => setOkMsg(activate ? strings.settings.enabledSaved(info.label) : strings.settings.saved),
@@ -98,18 +119,15 @@ export default function ProviderForm({ info, state, settings }: Props) {
       <KeyStatus info={info} state={state} descId={keyDesc} />
       <div className={css.field}>
         <label htmlFor={`${ids}-model`}>{modelLabel}</label>
-        <div className={css.row}>
-          <input
-            id={`${ids}-model`}
-            value={model}
-            disabled={locked("model")}
-            aria-describedby={locked("model") ? `${ids}-lock` : undefined}
-            onChange={(e) => setModel(e.target.value)}
-          />
-          {info.default_model && model !== info.default_model && !locked("model") && (
-            <Button onClick={() => setModel(info.default_model ?? "")}>{strings.settings.resetModel}</Button>
-          )}
-        </div>
+        <ModelSelect
+          id={`${ids}-model`}
+          providerId={info.id}
+          value={model}
+          defaultModel={info.default_model}
+          disabled={locked("model")}
+          describedBy={locked("model") ? `${ids}-lock` : undefined}
+          onChange={setModel}
+        />
       </div>
       {info.base_url_editable && (
         <div className={css.field}>
@@ -131,9 +149,38 @@ export default function ProviderForm({ info, state, settings }: Props) {
           <input id={`${ids}-ver`} value={apiVersion} onChange={(e) => setApiVersion(e.target.value)} />
         </div>
       )}
-      {(locked("model") || locked("base_url")) && <small id={`${ids}-lock`} className={css.muted}>{strings.settings.lockedNote}</small>}
+      {(locked("model") || locked("base_url") || locked("consent") || locked("resume_consent")) && (
+        <small id={`${ids}-lock`} className={css.muted}>{strings.settings.lockedNote}</small>
+      )}
       {remote ? (
-        <ConsentBox host={host || info.label} checked={consent} onChange={setConsent} />
+        <fieldset className={css.permissions}>
+          <legend>{strings.settings.permissionsLegend}</legend>
+          <ConsentBox
+            host={host || info.label}
+            checked={consent}
+            disabled={locked("consent")}
+            onChange={onConsent}
+          />
+          <div className={css.consent}>
+            <input
+              id={`${ids}-resume-consent`}
+              type="checkbox"
+              checked={resumeConsent}
+              disabled={locked("resume_consent") || !consent}
+              aria-describedby={`${ids}-resume-consent-note`}
+              onChange={(e) => setResumeConsent(e.target.checked)}
+            />
+            <div>
+              <label htmlFor={`${ids}-resume-consent`}>{strings.settings.resumeConsent(host || info.label)}</label>
+              <br />
+              <small id={`${ids}-resume-consent-note`}>
+                {strings.settings.resumeConsentDetails}
+                {!consent && !locked("resume_consent") && ` ${strings.settings.resumeConsentNeedsJd}`}
+                {locked("resume_consent") && ` ${strings.settings.lockedNote}`}
+              </small>
+            </div>
+          </div>
+        </fieldset>
       ) : (
         info.id !== "none" && <p className={css.muted}>{strings.settings.localNote}</p>
       )}

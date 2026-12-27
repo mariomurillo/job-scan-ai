@@ -88,17 +88,17 @@ def test_fact_rejected_when_regeneration_fails_verification(
     sid = scan_case(c, CASE)
     rw = create(c, sid)
     gap = rw["gaps"][0]["canonical"]
-    real = rewrite_service.rebuild
+    real = rewrite_service.prepare_rebuild
 
     def boom(*a, **k):  # type: ignore[no-untyped-def]
         raise AppError("rewrite_failed_verification", "x", 422)
 
-    monkeypatch.setattr(rewrite_service, "rebuild", boom)
+    monkeypatch.setattr(rewrite_service, "prepare_rebuild", boom)
     r = c.post(f"{P}/rewrites/{rw['id']}/facts",
                json={"canonical": gap, "target": "skills", "entry_ids": ["e1"],
                      "attested": True})  # fmt: skip
     assert r.status_code == 422 and r.json()["error"]["code"] == "fact_rejected"
-    monkeypatch.setattr(rewrite_service, "rebuild", real)
+    monkeypatch.setattr(rewrite_service, "prepare_rebuild", real)
     assert c.get(f"{P}/rewrites/{rw['id']}").json()["user_facts"] == []
 
 

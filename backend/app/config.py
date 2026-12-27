@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,6 +10,7 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("../data")
     db_url: str | None = None  # default: sqlite:///{data_dir}/jobscan.db
+    sqlite_journal_mode: Literal["WAL", "DELETE"] = "WAL"
     max_upload_bytes: int = 5 * 1024 * 1024
     max_text_chars: int = 50_000
     min_job_text_chars: int = 100

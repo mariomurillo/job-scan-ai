@@ -1,10 +1,11 @@
 """Non-secret LLM settings API. No endpoint accepts or returns an API key (plan 13c)."""
 
 import json
+import logging
 import time
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api_schemas import (
@@ -12,17 +13,21 @@ from app.api_schemas import (
     LlmSettingsOut,
     LlmTestIn,
     LlmTestOut,
+    ModelOptionOut,
     ProviderInfoOut,
     ProviderList,
+    ProviderModelsOut,
     ProviderStateOut,
 )
 from app.config import Settings
 from app.errors import AppError
 from app.llm import get_extractor
-from app.llm._common import check_model
+from app.llm._common import BaseAdapter, check_model
 from app.llm.errors import ProviderError
 from app.llm.keys import KeyStore
+from app.llm.model_catalog import get_provider_models
 from app.llm.netguard import guard_url
+from app.llm.prompt import MAX_TOKENS_TEST
 from app.llm.registry import PROVIDERS, ProviderInfo
 from app.llm.settings_store import (
     ResolvedLlm,
@@ -49,6 +54,7 @@ TEST_JD = (
     "strong communication skills."
 )
 _LIMITER_ATTR = "llm_test_limiter"
+_MODELS_LIMITER_ATTR = "llm_models_limiter"
 
 
 def _db(request: Request) -> Any:
@@ -74,6 +80,14 @@ def _locked(settings: Settings, active: str, pid: str) -> list[str]:
         out.append("model")
     if pid == active and settings.llm_url and PROVIDERS[pid].base_url_editable:
         out.append("base_url")
+    if (
+        pid == active
+        and settings.llm_provider
+        and (settings.llm_remote_consent or settings.llm_allow_remote)
+    ):
+        out.append("consent")
+    if pid == active and settings.llm_provider and settings.llm_resume_consent:
+        out.append("resume_consent")
     return out
 
 
@@ -116,6 +130,46 @@ def list_providers() -> ProviderList:
             ProviderInfoOut(**p.model_dump(exclude={"adapter", "json_mode"}))
             for p in PROVIDERS.values()
         ]
+    )
+
+
+logger = logging.getLogger("resumatch.llm.settings")
+
+
+def _models_limiter(request: Request) -> RateLimiter:
+    st = request.app.state
+    if not hasattr(st, _MODELS_LIMITER_ATTR):
+        setattr(st, _MODELS_LIMITER_ATTR, RateLimiter(10))
+    limiter: RateLimiter = getattr(st, _MODELS_LIMITER_ATTR)
+    return limiter
+
+
+@router.get("/providers/{provider_id}/models", response_model=ProviderModelsOut)
+def list_provider_models(
+    provider_id: str,
+    request: Request,
+    db: DbDep,
+    refresh: bool = Query(default=False),
+) -> ProviderModelsOut:
+    info = _info(provider_id)
+    if refresh:
+        require_local_client(request)
+        _models_limiter(request).check()
+    resolved = resolve(db, request.app.state.settings, request.app.state.llm_keys, info.id)
+    start = time.perf_counter()
+    res = get_provider_models(info.id, resolved, refresh=refresh)
+    logger.log(
+        logging.WARNING if res.source == "curated_fallback" else logging.INFO,
+        "event=model_catalog operation=llm stage=catalog outcome=%s duration_ms=%d",
+        res.source,
+        int((time.perf_counter() - start) * 1000),
+    )
+    return ProviderModelsOut(
+        provider=res.provider,
+        source=res.source,
+        supports_refresh=res.supports_refresh,
+        warning=res.warning,
+        models=[ModelOptionOut(**m.model_dump()) for m in res.models],
     )
 
 
@@ -178,6 +232,12 @@ def _validate_fields(
                 raise AppError("blocked_url", exc.message, 422, "base_url") from exc
     if body.extra is not None and not set(body.extra) <= set(info.extra_fields):
         raise AppError("validation_error", "Unknown extra field.", 422, "extra")
+    if body.consent is False and "consent" in locked:
+        raise AppError("locked_by_env", "Consent is set by the environment.", 409, "consent")
+    if body.resume_consent is False and "resume_consent" in locked:
+        raise AppError(
+            "locked_by_env", "Resume consent is set by the environment.", 409, "resume_consent"
+        )
 
 
 def _check_activation(r: ResolvedLlm, info: ProviderInfo) -> None:
@@ -230,6 +290,11 @@ def put_settings(body: LlmSettingsIn, request: Request, db: DbDep) -> LlmSetting
                 set_active_provider(db, "none")
         if body.resume_consent is not None:
             r = resolve(db, settings, keys, target.id)
+            if body.resume_consent is True and r.is_remote and not r.consent:
+                _restore(db, target.id, snap)
+                raise AppError(
+                    "consent_required", "Consent is required for this provider.", 409, "consent"
+                )
             set_resume_consent(db, target.id, r.base_url, body.resume_consent and r.is_remote)
     if activate is not None:
         r = resolve(db, settings, keys, activate.id)
@@ -268,10 +333,25 @@ def test_provider(body: LlmTestIn, request: Request, db: DbDep) -> LlmTestOut:
         return LlmTestOut(ok=False, code="not_configured", message="Invalid configuration.")
     start = time.perf_counter()
     try:
-        extractor.extract(TEST_JD)
+        if isinstance(extractor, BaseAdapter):
+            extractor.extract(TEST_JD, max_tokens=MAX_TOKENS_TEST, task="settings_test")
+        else:
+            extractor.extract(TEST_JD)
     except ProviderError as exc:
+        logger.warning(
+            "event=provider_test operation=llm stage=test outcome=failed "
+            "error_code=%s duration_ms=%d",
+            exc.code,
+            int((time.perf_counter() - start) * 1000),
+        )
         return LlmTestOut(ok=False, code=exc.code, message=exc.message)
     except Exception:  # noqa: BLE001 - never leak details
+        logger.warning(
+            "event=provider_test operation=llm stage=test outcome=failed "
+            "error_code=unexpected duration_ms=%d",
+            int((time.perf_counter() - start) * 1000),
+        )
         return LlmTestOut(ok=False, code="invalid_response", message="Unexpected failure.")
     ms = int((time.perf_counter() - start) * 1000)
+    logger.info("event=provider_test operation=llm stage=test outcome=success duration_ms=%d", ms)
     return LlmTestOut(ok=True, latency_ms=ms, model=r.model)

@@ -16,7 +16,7 @@ ENTRY_UNCLEAR_SHARE = 0.50
 DEFAULT_PAGE_SIZE = "A4"
 IMPLY_MAX = 8  # implied skills surfaced per draft
 SURFACE_MIN = 3  # a summary sentence lists 3..SURFACE_MAX existing skills
-SURFACE_MAX = 6
+SURFACE_MAX = 4
 WORDS_PER_PAGE = 550
 HIGH_SCORE = 75  # already_high threshold
 IMPROVED_MIN = 5  # after - before >= 5 -> improved
@@ -64,5 +64,5 @@ PROMOTE_SPACED_HEADING_WORDS = frozenset(
     }
 )  # fmt: skip
 
-# Plan 19b: bump when the structure model changes; older stored drafts show rewrite_outdated.
-MODEL_VERSION = 2
+# Plan 19b / ATS overhaul: bump when structure model changes; older drafts show rewrite_outdated.
+MODEL_VERSION = 3

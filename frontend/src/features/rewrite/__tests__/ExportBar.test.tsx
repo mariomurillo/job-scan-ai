@@ -70,7 +70,7 @@ describe("export and apply", () => {
     ["export_too_large", 413, /too large/],
     ["export_unavailable", 422, /cannot be exported/],
     ["rate_limited", 429, /Too many attempts/],
-    ["network_error", 500, /Could not reach/],
+    ["network_error", 500, /server could not complete/],
   ])("export error %s is shown", async (code, status, text) => {
     serve(reviewed());
     server.use(http.post(`${B}/rewrites/:rid/export`, () => apiErr(status, code)));

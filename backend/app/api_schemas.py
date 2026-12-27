@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -93,6 +94,24 @@ class ProviderList(BaseModel):
     items: list[ProviderInfoOut]
 
 
+class ModelOptionOut(BaseModel):
+    id: str
+    label: str
+    tier: Literal["fast", "balanced", "quality"] = "balanced"
+    recommended: bool = False
+    supports_json_schema: bool = True
+    is_reasoning: bool = False
+    context_length: int | None = None
+
+
+class ProviderModelsOut(BaseModel):
+    provider: str
+    source: Literal["curated", "live", "curated_fallback"]
+    supports_refresh: bool
+    warning: str | None = None
+    models: list[ModelOptionOut] = Field(default_factory=list)
+
+
 class ProviderStateOut(BaseModel):
     id: str
     model: str
@@ -155,8 +174,10 @@ __all__ = [
     "LlmSettingsOut",
     "LlmTestIn",
     "LlmTestOut",
+    "ModelOptionOut",
     "ProviderInfoOut",
     "ProviderList",
+    "ProviderModelsOut",
     "ProviderStateOut",
     "HealthOut",
     "LimitsOut",

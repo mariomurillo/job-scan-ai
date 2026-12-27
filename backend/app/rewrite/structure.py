@@ -3,10 +3,14 @@
 import hashlib
 import re
 
+from app.checks.dates import date_ranges, find_dates
+from app.nlp.education import detect_education
+from app.nlp.taxonomy import load_taxonomy
 from app.rewrite import config
 from app.rewrite.entries import add_entry, build_entries
 from app.rewrite.facts import extract_facts
 from app.rewrite.lines import iter_lines, split_sentences
+from app.rewrite.normalize import squash
 from app.rewrite.promote import Zone, find_promotions
 from app.rewrite.spans import SpanBuilder, bullet_prefix
 from app.schemas import ExperienceEntry, ParsedDocument, ResumeModel, Section, SpanId
@@ -14,8 +18,38 @@ from app.schemas.rewrite import SpanKind
 
 _CONTACT_SIGNAL = re.compile(r"@|https?://|www\.|linkedin|github\.com|\d", re.I)
 _PIECE_SEP = re.compile(r"\s*[|\u00b7\u2022]\s*")
-_LABEL = re.compile(r"^([A-Za-z][\w &/+-]{0,40}):\s+")
+_LABEL = re.compile(r"^([A-Za-z][\w &/+,-]{0,45}):(?:\s+|$)")
 _SKILL_SEP = re.compile(r"\s*[,;|\u2022\u00b7]\s*")
+_SKILL_TRAILING_SEP = re.compile(r"[,;|\u2022\u00b7:]\s*$")
+_TRAILING_ACRONYM = re.compile(r"^(?P<base>.+?)\s+\([A-Za-z0-9+/.-]{2,10}\)$")
+_INLINE_CERT_RE = re.compile(r"\b(?:certification|certificate|certified\s+professional)\b", re.I)
+_TRAINING_TITLE_RE = re.compile(
+    r"\b(?:instructor|trainer|lecturer|facilitator|workshop\s+lead)\b", re.I
+)
+_ENG_TITLE_RE = re.compile(r"\b(?:engineer|developer|architect|manager|director|cto|vp)\b", re.I)
+_TRAINING_BULLET_RE = re.compile(
+    r"\b(?:course|courses|training|students|workshop|bootcamp|curriculum)\b", re.I
+)
+COMPOUND_SKILL_PHRASES: frozenset[str] = frozenset(
+    {
+        "relational database",
+        "relational databases",
+        "design patterns",
+        "data modeling",
+        "artificial intelligence",
+        "object-oriented programming",
+        "distributed systems",
+        "event-driven architecture",
+        "clean architecture",
+        "domain-driven design",
+        "continuous integration",
+        "continuous delivery",
+        "restful web services",
+        "rest apis",
+        "unit testing",
+        "system design",
+    }
+)
 
 
 def _body_start(text: str, sec: Section) -> int:
@@ -82,17 +116,151 @@ def _summary(b: SpanBuilder, start: int, end: int, si: int) -> list[SpanId]:
     return ids
 
 
-def _skills(b: SpanBuilder, start: int, end: int, si: int, other: list[SpanId]) -> list[SpanId]:
-    out: list[SpanId] = []
-    for a, e in _lines(b.text, start, end):
-        a += bullet_prefix(b.text[a:e].lstrip()) + len(b.text[a:e]) - len(b.text[a:e].lstrip())
-        m = _LABEL.match(b.text[a:e])
-        if m:
-            sid = b.add(a, a + m.end(1), "other_line", si)
-            other += [sid] if sid else []
-            a += m.end()
-        out += _split(b, a, e, _SKILL_SEP, "skill_item", si)
+def _raw_pieces(text: str, a: int, e: int, sep: re.Pattern[str]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    pos = a
+    for m in list(sep.finditer(text, a, e)) + [None]:
+        stop = m.start() if m else e
+        s, t = pos, stop
+        while s < t and text[s].isspace():
+            s += 1
+        while t > s and text[t - 1].isspace():
+            t -= 1
+        if s < t:
+            out.append((s, t))
+        pos = m.end() if m else e
     return out
+
+
+def _should_join_skill(text: str, prev_piece: tuple[int, int], next_piece: tuple[int, int]) -> bool:
+    tail_frag = squash(text[prev_piece[0] : prev_piece[1]])
+    head_frag = squash(text[next_piece[0] : next_piece[1]])
+    if not tail_frag or not head_frag:
+        return False
+    if tail_frag.count("(") > tail_frag.count(")") and head_frag.count(")") > head_frag.count("("):
+        return True
+    cand = squash(f"{tail_frag} {head_frag}")
+    if cand.lower() in COMPOUND_SKILL_PHRASES:
+        return True
+    matcher = load_taxonomy().matcher
+    hits = matcher.find(cand)
+    if len(hits) == 1 and hits[0].start == 0 and hits[0].end == len(cand):
+        return True
+    m_acr = _TRAILING_ACRONYM.match(cand)
+    if m_acr:
+        base = m_acr.group("base").strip()
+        bhits = matcher.find(base)
+        if len(bhits) == 1 and bhits[0].start == 0 and bhits[0].end == len(base):
+            return True
+    return False
+
+
+def _skills(b: SpanBuilder, start: int, end: int, si: int) -> list[SpanId]:
+    out: list[SpanId] = []
+    text = b.text
+    pending: tuple[int, int] | None = None
+    prev_line_end: int | None = None
+
+    def flush_pending() -> None:
+        nonlocal pending
+        if pending is not None:
+            sid = b.add(pending[0], pending[1], "skill_item", si)
+            if sid:
+                out.append(sid)
+            pending = None
+
+    for a, e in _lines(text, start, end):
+        blank_before = prev_line_end is not None and text.count("\n", prev_line_end, a) > 1
+        seg = text[a:e]
+        lead = len(seg) - len(seg.lstrip())
+        pre = bullet_prefix(seg.lstrip())
+        la = a + lead + pre
+        m = _LABEL.match(text[la:e])
+        if blank_before or pre > 0 or m is not None:
+            flush_pending()
+        if m is not None:
+            lsid = b.add(la, la + m.end(1), "skill_group_label", si)
+            if lsid:
+                out.append(lsid)
+            content_a = la + m.end()
+        else:
+            content_a = la
+        pieces = _raw_pieces(text, content_a, e, _SKILL_SEP) if content_a < e else []
+        if pending is not None:
+            if pieces and _should_join_skill(text, pending, pieces[0]):
+                pieces[0] = (pending[0], pieces[0][1])
+                pending = None
+            else:
+                flush_pending()
+        if pieces:
+            has_trailing_sep = bool(_SKILL_TRAILING_SEP.search(text[content_a:e]))
+            emit = pieces if has_trailing_sep else pieces[:-1]
+            for ps, pe in emit:
+                sid = b.add(ps, pe, "skill_item", si)
+                if sid:
+                    out.append(sid)
+            if not has_trailing_sep:
+                pending = pieces[-1]
+        prev_line_end = e
+    flush_pending()
+    return out
+
+
+def _is_date_only_line(seg: str) -> bool:
+    hits = find_dates(seg)
+    if not hits:
+        return False
+    rem = seg
+    for h in reversed(hits):
+        rem = rem[: h.start] + rem[h.end :]
+    return sum(c.isalpha() for c in rem) < 3
+
+
+def _education(b: SpanBuilder, model: ResumeModel, start: int, end: int, si: int) -> None:
+    """Parse Education lines, extracting inline Issuer — Certification sub-blocks to certs."""
+    lines = _lines(b.text, start, end)
+    i = 0
+    while i < len(lines):
+        a, e = lines[i]
+        seg = b.text[a:e]
+        la = a + len(seg) - len(seg.lstrip()) + bullet_prefix(seg.lstrip())
+        clean_seg = b.text[la:e].strip()
+        if (
+            _INLINE_CERT_RE.search(clean_seg)
+            and detect_education(clean_seg).required_level == "none"
+        ):
+            blk_start = la
+            blk_end = e
+            j = i + 1
+            seen_detail = False
+            while j < len(lines) and (j - i) <= 2:
+                na, ne = lines[j]
+                nseg = b.text[na:ne].strip()
+                if seen_detail and _INLINE_CERT_RE.search(nseg):
+                    break
+                if re.search(r"[\u2013\u2014]|\b(?:certification|certificate)\b", nseg, re.I):
+                    break
+                if detect_education(nseg).required_level != "none" or re.search(
+                    r"\b(?:university|college)\b", nseg, re.I
+                ):
+                    break
+                blank = b.text.count("\n", lines[j - 1][1], na) > 1
+                if blank and seen_detail:
+                    break
+                if not _is_date_only_line(nseg):
+                    seen_detail = True
+                blk_end = ne
+                j += 1
+            sid = b.add(blk_start, blk_end, "cert_line", si)
+            if sid:
+                model.certifications.append(sid)
+                model.section_overrides[sid] = "certifications"
+            i = j
+            continue
+        sid = b.add(la, e, "education_line", si)
+        if sid:
+            model.education.append(sid)
+        i += 1
 
 
 def _plain_lines(b: SpanBuilder, start: int, end: int, si: int, kind: SpanKind) -> list[SpanId]:
@@ -120,9 +288,9 @@ def _fill_range(
         model.experience += entries
         model.unassigned += loose
     elif sec.kind == "skills":
-        model.skills += _skills(b, start, end, si, [])
+        model.skills += _skills(b, start, end, si)
     elif sec.kind == "education":
-        model.education += _plain_lines(b, start, end, si, "education_line")
+        _education(b, model, start, end, si)
     elif sec.kind == "certifications":
         model.certifications += _plain_lines(b, start, end, si, "cert_line")
     elif sec.kind == "projects":
@@ -134,7 +302,60 @@ def _fill_range(
 
 def _entry_ids(e: ExperienceEntry) -> list[SpanId]:
     own = [e.title, e.company, e.dates, e.location]
-    return [x for x in own if x] + e.other + e.bullets
+    return [x for x in own if x] + e.other + e.bullets + e.tech_stack
+
+
+def _reclassify_short_training(b: SpanBuilder, model: ResumeModel) -> None:
+    """Move 1-3 month overlapping instructor/training engagements into certifications."""
+    if len(model.experience) < 2:
+        return
+    entry_ranges: dict[str, list[tuple[int, int]]] = {}
+    candidates: dict[str, tuple[int, int]] = {}
+    for e in model.experience:
+        if e.dates and e.dates in b.spans:
+            rngs = date_ranges(squash(b.spans[e.dates].text))
+            if rngs:
+                entry_ranges[e.id] = rngs
+        if not e.dates or e.id not in entry_ranges or not e.title or e.title not in b.spans:
+            continue
+        s_tr, e_tr_end = entry_ranges[e.id][0]
+        months = e_tr_end - s_tr + 1
+        if not (1 <= months <= 3):
+            continue
+        title_txt = squash(b.spans[e.title].text)
+        if not _TRAINING_TITLE_RE.search(title_txt) or _ENG_TITLE_RE.search(title_txt):
+            continue
+        bullet_txt = " ".join(squash(b.spans[sid].text) for sid in e.bullets if sid in b.spans)
+        if not _TRAINING_BULLET_RE.search(bullet_txt):
+            continue
+        candidates[e.id] = (s_tr, e_tr_end)
+    if not candidates:
+        return
+    non_training_ranges = [
+        rng
+        for e in model.experience
+        if e.id not in candidates
+        for rng in entry_ranges.get(e.id, ())
+    ]
+    if not non_training_ranges:
+        return
+    reclassified: set[str] = set()
+    for eid, (s_tr, e_tr_end) in candidates.items():
+        if any(sf <= s_tr and e_tr_end <= ef for sf, ef in non_training_ranges):
+            reclassified.add(eid)
+    if not reclassified:
+        return
+    kept: list[ExperienceEntry] = []
+    for e in model.experience:
+        if e.id not in reclassified:
+            kept.append(e)
+            continue
+        for sid in sorted(_entry_ids(e), key=lambda x: b.spans[x].start):
+            sp = b.spans[sid]
+            b.spans[sid] = sp.model_copy(update={"kind": "cert_line", "entry_id": None})
+            model.section_overrides[sid] = "certifications"
+            model.certifications.append(sid)
+    model.experience = kept
 
 
 def _fill_zone(b: SpanBuilder, model: ResumeModel, si: int, zone: Zone) -> list[SpanId]:
@@ -194,6 +415,7 @@ def build_resume_model(doc: ParsedDocument) -> ResumeModel:
     promo = find_promotions(doc)
     for si, sec in enumerate(sections):
         _fill(b, model, si, sec, [z for z in promo.zones if z.section_index == si])
+    _reclassify_short_training(b, model)
     model.model_version = config.MODEL_VERSION
     model.promotion_skipped = list(promo.skipped)
     covered = bytearray(len(text))

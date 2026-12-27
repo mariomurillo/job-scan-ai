@@ -5,7 +5,8 @@ import { strings } from "../../strings";
 export function rewriteError(err: unknown): string {
   const t = strings.rewrite;
   if (!(err instanceof ApiError)) return t.export.generic;
-  const msg = t.export.errors[err.code] ?? t.facts.errors[err.code] ?? t.location.errors[err.code];
+  const code = err.code === "network_error" && err.status >= 500 ? "server_error" : err.code;
+  const msg = t.export.errors[code] ?? t.facts.errors[code] ?? t.location.errors[code];
   if (!msg) return t.export.generic;
   const cur = err.details?.current;
   if (err.code === "fact_limit" && typeof cur === "number") return t.facts.limit.reached(cur);

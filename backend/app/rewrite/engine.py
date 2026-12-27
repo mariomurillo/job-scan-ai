@@ -13,9 +13,10 @@ from app.rewrite.enforce import enforce_draft
 from app.rewrite.fit_pages import fit_draft
 from app.rewrite.gaps import compute_gaps
 from app.rewrite.headline import add_headline
+from app.rewrite.hygiene import apply_hygiene
 from app.rewrite.imply import apply_implications, implied_candidates
 from app.rewrite.language import is_english
-from app.rewrite.relevance import job_weights
+from app.rewrite.relevance import JobRelevanceScorer
 from app.rewrite.reorder import reorder_bullets, reorder_skills
 from app.rewrite.rescore import estimate_scores
 from app.rewrite.summary import compose_summary
@@ -63,13 +64,13 @@ def generate_draft(
         return _refuse(REFUSAL_LANGUAGE, ["language_not_english"], opts)
     ex = set(excluded)
     g = get_implications()
-    weights = job_weights(job)
+    scorer = JobRelevanceScorer.from_job(job, ex)
     b = Builder(doc, model)
     b.build_base()
     title_gap = add_headline(b, job)
     if opts.reorder_bullets:
-        reorder_skills(b, weights)
-        reorder_bullets(b, weights)
+        reorder_skills(b, scorer)
+        reorder_bullets(b, scorer)
     # implied skills are always listed in `implied`; surfacing them is optional
     # a skill the user confirmed is direct evidence: it is not also surfaced as implied
     confirmed = {f.canonical for f in user_facts}
@@ -77,6 +78,7 @@ def generate_draft(
     implied = apply_implications(b, cands, g, surface=opts.surface_implied) if g else []
     if opts.compose_summary:
         compose_summary(b, job, ex)
+    apply_hygiene(b)
     matches = match_skills(job, doc, ex)
     gaps = compute_gaps(matches, model, g, allow_likely=opts.allow_likely)
     if title_gap is not None:
@@ -85,13 +87,13 @@ def generate_draft(
         model_sha256=model.source_sha256, items=b.items, changes=b.changes, dropped=b.dropped,
         gaps=gaps, implied=implied, implications_version=g.version if g else "",
     )  # fmt: skip
-    draft = add_user_facts(draft, user_facts, job)
+    draft = add_user_facts(draft, user_facts, job, model)
     draft = add_user_location(draft, user_location)
     length = pages = None
     if opts.fit_length:
         src_pages = None if doc.source_type == "text" else doc.page_count
         draft, length, pages = fit_draft(
-            draft, model, job, weights, ex, doc.word_count, src_pages, opts.page_size,
+            draft, model, job, scorer, ex, doc.word_count, src_pages, opts.page_size,
             opts.max_pages_hint,
         )  # fmt: skip
     res = _finish(doc, model, job, draft, opts, ex, user_facts, user_location)

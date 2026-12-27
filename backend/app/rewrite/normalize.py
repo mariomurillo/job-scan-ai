@@ -14,7 +14,7 @@ NUMBER_WORDS = frozenset(
 )
 MONTH_WORDS = frozenset(
     "jan january feb february mar march apr april may jun june jul july aug august sep sept "
-    "september oct october nov november dec december present current".split()
+    "september oct october nov november dec december present current currently ongoing".split()
 )
 _WORD = re.compile(r"[^\W\d_]+(?:['+#][^\W\d_]+)?")
 _SPACE = re.compile(r"\s+")

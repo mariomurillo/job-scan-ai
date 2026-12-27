@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./routes";
+import { recoverStaleModules } from "./recoverStaleModules";
 import "./styles/tokens.css";
 import "./styles/global.css";
 
@@ -11,6 +12,7 @@ const queryClient = new QueryClient({
 });
 
 async function start() {
+  recoverStaleModules(import.meta.url);
   if (import.meta.env.VITE_USE_MOCKS === "1") {
     const { worker } = await import("./mocks/browser");
     await worker.start({ onUnhandledRequest: "bypass" });

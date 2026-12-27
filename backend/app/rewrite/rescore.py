@@ -76,10 +76,7 @@ def resume_only_score(
     after_accepted: int, **kw: object,
 ) -> int:  # fmt: skip
     """Accepted-changes score with the user's own facts removed (same as after_accepted if none)."""
-    if not any(i.op == "user_fact" and i.decision != "rejected" for i in draft.items):
+    if not any(i.user_fact_id is not None for i in draft.items):
         return after_accepted
-    work = draft.model_copy(deep=True)
-    for it in work.items:
-        if it.op == "user_fact":
-            it.decision = "rejected"
+    work = draft.model_copy(update={"items": [i for i in draft.items if i.user_fact_id is None]})
     return rescore_text(render_text(work, model, job, accepted_only=True, **kw), job, excluded)[0]

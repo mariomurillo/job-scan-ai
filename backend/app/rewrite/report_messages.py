@@ -55,4 +55,6 @@ MESSAGES: dict[str, str] = {
     "bullets that mention a posting skill or a figure.",
     "pages_unfixable": "Estimated pages: {n}. Nothing can be removed safely and we never "
     "remove whole jobs. Shorten it yourself if you want.",
+    "training_reclassified": "A short overlapping training engagement was grouped under "
+    "Certifications, Training & Awards.",
 }

@@ -36,6 +36,51 @@ export const deleteRewrite = (rid: string) => request<void>(`/rewrites/${e(rid)}
 export const addUserFact = (rid: string, body: UserFactIn) =>
   request<Rewrite>(`/rewrites/${e(rid)}/facts`, jsonInit("POST", body));
 
+export interface FactSuggestionIn {
+  canonical: string;
+  entry_id: string;
+  context: string;
+  context_mode?: "note_only" | "selected_experience";
+  draft_revision?: string;
+  preview_token?: string;
+  consent_to_share?: boolean;
+}
+
+export interface FactSuggestionOut {
+  statement: string;
+  source?: "ai" | "template";
+  verified: boolean;
+  draft_revision?: string;
+  verification_code?: string | null;
+}
+
+export interface FactContextPreviewIn {
+  canonical: string;
+  entry_id: string;
+  context: string;
+  context_mode: "note_only" | "selected_experience";
+}
+
+export interface FactContextPreviewOut {
+  entry_id: string;
+  draft_revision: string;
+  provider: string;
+  context_mode: "note_only" | "selected_experience";
+  note: string;
+  selected_bullets: string[];
+  preview_text: string;
+  preview_token: string;
+  requires_consent: boolean;
+  consent_valid: boolean;
+}
+
+export const previewUserFactContext = (rid: string, body: FactContextPreviewIn) =>
+  request<FactContextPreviewOut>(`/rewrites/${e(rid)}/facts/suggest/context-preview`, jsonInit("POST", body));
+
+/** Ask for one editable wording suggestion; this endpoint does not save a fact. */
+export const suggestUserFact = (rid: string, body: FactSuggestionIn) =>
+  request<FactSuggestionOut>(`/rewrites/${e(rid)}/facts/suggest`, jsonInit("POST", body));
+
 export const deleteUserFact = (rid: string, fid: string) =>
   request<Rewrite>(`/rewrites/${e(rid)}/facts/${e(fid)}`, { method: "DELETE" });
 

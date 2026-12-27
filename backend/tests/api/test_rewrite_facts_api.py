@@ -4,6 +4,7 @@
 import io
 
 import docx
+import pytest
 from fact_api_helpers import STMT, add, bullet, setup, skills
 from fastapi.testclient import TestClient
 from rewrite_api_helpers import P
@@ -27,6 +28,47 @@ def test_add_list_delete_roundtrip(rw: TestClient) -> None:
     assert d.status_code == 200 and d.json()["user_facts"] == []
     assert d.json()["items"] == out["items"] and d.json()["estimate"] == out["estimate"]
     assert rw.delete(f"{P}/rewrites/{rid}/facts/u1").status_code == 404
+
+
+def test_preflight_is_read_only_and_rejected_conflict_is_predictable(rw: TestClient) -> None:
+    from app.errors import AppError
+    from app.schemas import UserFactIn
+    from app.services import rewrite_store as store
+    from app.services.rewrite_facts import prepare_fact_insertion
+
+    _, out = setup(rw)
+    rid = out["id"]
+    db = rw.app.state.session_factory()
+    try:
+        row = store.get_row(db, rid)
+        before = (row.draft_json, row.user_facts_json, row.updated_at)
+        prepared = prepare_fact_insertion(
+            db, rw.app.state.settings, rid, UserFactIn.model_validate(bullet())
+        )
+        assert prepared.draft_revision
+        assert prepared.fact.id == "u1"
+        assert any(i.user_fact_id == "u1" for i in prepared.out.items)
+        assert (row.draft_json, row.user_facts_json, row.updated_at) == before
+        stale = {**bullet(), "expected_revision": "stale"}
+        assert add(rw, rid, stale).json()["error"]["code"] == "rewrite_outdated"
+    finally:
+        db.close()
+
+    conflict = {
+        "canonical": "communication", "target": "bullet", "entry_ids": ["e1"],
+        "statement": "Demonstrated communication skills by communicating with stakeholders "
+                     "and members of my team and other teams to implement requirements from the business.",
+        "attested": True,
+    }
+    db = rw.app.state.session_factory()
+    try:
+        row = store.get_row(db, rid)
+        with pytest.raises(AppError) as err:
+            prepare_fact_insertion(db, rw.app.state.settings, rid, UserFactIn.model_validate(conflict))
+        assert err.value.code == "fact_rejected"
+        assert (row.draft_json, row.user_facts_json, row.updated_at) == before
+    finally:
+        db.close()
 
 
 def test_decisions_preserved_and_estimate_restored(rw: TestClient) -> None:

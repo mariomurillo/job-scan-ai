@@ -80,7 +80,7 @@ _COUNTRIES = [
 ]
 COUNTRIES = _COUNTRIES  # public alias (plan 17a)
 _COUNTRY_RE = re.compile(
-    r"[A-Z][a-zA-Z .'-]+,\s*(?:" + "|".join(re.escape(c) for c in _COUNTRIES) + r")\b"
+    r"[A-ZÀ-ÖØ-Þ](?:[^\W\d_]|[ .'’-])+,\s*(?:" + "|".join(re.escape(c) for c in _COUNTRIES) + r")\b"
 )
 
 

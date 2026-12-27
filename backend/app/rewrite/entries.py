@@ -1,11 +1,20 @@
 """Experience section -> ordered entries with header fields and bullets."""
 
+import re
+
 from app.rewrite.header import find_range, is_title, parse_header
 from app.rewrite.lines import iter_lines, split_sentences
 from app.rewrite.spans import SpanBuilder, bullet_prefix
 from app.schemas import ExperienceEntry, SpanId
 
 _Line = tuple[int, int]
+_TECH_STACK_RE = re.compile(
+    r"^(?:technologies|tech\s+stack|stack|environment|tools\s*(?:&|and)\s*technologies)\s*:\s*\S",
+    re.IGNORECASE,
+)
+_HEADER_SEP_RE = re.compile(r"[\u2013\u2014|@]")
+_TECH_CONT_SEP_RE = re.compile(r"[\u00b7\u2022,|]")
+_TECH_TRAILING_SEP_RE = re.compile(r"[\u00b7\u2022,;|]\s*$")
 
 
 def _words(text: str, ln: _Line) -> int:
@@ -21,6 +30,7 @@ def _plain(text: str, ln: _Line) -> bool:
     seg = text[ln[0] : ln[1]].strip()
     return (
         not bullet_prefix(seg)
+        and not _TECH_STACK_RE.match(seg)
         and not seg.endswith(".")
         and find_range(text, *ln) is None
         and len(seg.split()) <= 12
@@ -50,15 +60,20 @@ def _headers(text: str, lines: list[_Line]) -> list[tuple[int, int]]:
             continue
         first = last = i
         if _remainder_letters(text, ln) < 3:
-            while (
-                first > max(floor, i - 2)
-                and not _blank_gap(text, lines[first - 1], lines[first])
-                and _plain(text, lines[first - 1])
-            ):
-                first -= 1
+            while first > max(floor, i - 2) and _plain(text, lines[first - 1]):
+                gap = text.count("\n", lines[first - 1][1], lines[first][0])
+                if gap <= 1:
+                    first -= 1
+                    continue
+                if gap <= 2:
+                    p_seg = text[lines[first - 1][0] : lines[first - 1][1]].strip()
+                    if first - 1 == floor or is_title(p_seg) or bool(_HEADER_SEP_RE.search(p_seg)):
+                        first -= 1
+                        continue
+                break
         elif (
             i > floor
-            and not _blank_gap(text, lines[i - 1], ln)
+            and text.count("\n", lines[i - 1][1], ln[0]) <= 2
             and _plain(text, lines[i - 1])
             and is_title(text[lines[i - 1][0] : lines[i - 1][1]])
             and not is_title(_remainder(text, ln))
@@ -81,11 +96,13 @@ def _headers(text: str, lines: list[_Line]) -> list[tuple[int, int]]:
     return out
 
 
-def _body_items(text: str, lines: list[_Line]) -> list[_Line]:
-    """Bullet ranges: bullet lines (+continuations) and sentences of plain paragraphs."""
+def _body_items_and_tech(text: str, lines: list[_Line]) -> tuple[list[_Line], list[_Line]]:
+    """Split entry body into (bullet ranges, entry_tech_stack ranges)."""
     items: list[_Line] = []
+    techs: list[_Line] = []
     cur: list[int] | None = None  # [start, end, is_bullet]
     prev: _Line | None = None
+    seen_bullet = False
 
     def flush() -> None:
         nonlocal cur
@@ -97,13 +114,47 @@ def _body_items(text: str, lines: list[_Line]) -> list[_Line]:
             items.extend(split_sentences(text, cur[0], cur[1]))
         cur = None
 
-    for ln in lines:
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
         seg = text[ln[0] : ln[1]]
-        pre = bullet_prefix(seg.strip())
+        stripped = seg.strip()
+        pre = bullet_prefix(stripped)
+        body_seg = stripped[pre:].lstrip() if pre else stripped
+        if _TECH_STACK_RE.match(body_seg):
+            flush()
+            lead = len(seg) - len(seg.lstrip())
+            ts_start = ln[0] + lead + pre
+            ts_end = ln[1]
+            j = i + 1
+            while j < len(lines):
+                nln = lines[j]
+                if _blank_gap(text, lines[j - 1], nln):
+                    break
+                nseg = text[nln[0] : nln[1]].strip()
+                if bullet_prefix(nseg) or _TECH_STACK_RE.match(nseg):
+                    break
+                if nseg.endswith(".") and not nseg.lower().endswith(".js"):
+                    break
+                prev_seg = text[lines[j - 1][0] : lines[j - 1][1]].strip()
+                if (
+                    _TECH_TRAILING_SEP_RE.search(prev_seg)
+                    or (not seen_bullet and _TECH_CONT_SEP_RE.search(nseg))
+                    or (_TECH_CONT_SEP_RE.search(nseg) and len(nseg.split()) <= 10)
+                ):
+                    ts_end = nln[1]
+                    j += 1
+                    continue
+                break
+            techs.append((ts_start, ts_end))
+            prev = lines[j - 1]
+            i = j
+            continue
         if prev is not None and _blank_gap(text, prev, ln):
             flush()
         if pre:
             flush()
+            seen_bullet = True
             lead = len(seg) - len(seg.lstrip())
             cur = [ln[0] + lead + pre, ln[1], 1]
         elif cur is None:
@@ -111,8 +162,14 @@ def _body_items(text: str, lines: list[_Line]) -> list[_Line]:
         else:
             cur[1] = ln[1]
         prev = ln
+        i += 1
     flush()
-    return items
+    return items, techs
+
+
+def _body_items(text: str, lines: list[_Line]) -> list[_Line]:
+    """Bullet ranges: bullet lines (+continuations) and sentences of plain paragraphs."""
+    return _body_items_and_tech(text, lines)[0]
 
 
 def add_entry(
@@ -123,7 +180,7 @@ def add_entry(
     section_index: int,
     promoted: bool = False,
 ) -> ExperienceEntry:
-    """One entry: header fields from parse_header, bullets from the body lines."""
+    """One entry: header fields from parse_header, bullets and tech_stack from the body lines."""
     text = b.text
     entry = ExperienceEntry(id=eid, promoted=promoted)
     for s, e, kind in parse_header(text, header_lines):
@@ -140,10 +197,15 @@ def add_entry(
             entry.location = sid
         else:
             entry.other.append(sid)
-    for s, e in _body_items(text, body_lines):
+    bullets, techs = _body_items_and_tech(text, body_lines)
+    for s, e in bullets:
         sid = b.add(s, e, "bullet", section_index, eid)
         if sid:
             entry.bullets.append(sid)
+    for s, e in techs:
+        sid = b.add(s, e, "entry_tech_stack", section_index, eid)
+        if sid:
+            entry.tech_stack.append(sid)
     return entry
 
 

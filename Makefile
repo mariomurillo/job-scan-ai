@@ -1,4 +1,4 @@
-.PHONY: e2e ci coverage setup dev test lint docker-up docker-down docker-dev logs backup restore reset-data smoke configure-llm check-data
+.PHONY: e2e ci coverage setup dev test lint docker-up docker-down docker-dev logs backup restore reset-data smoke configure-llm check-data check-context
 VENV = backend/.venv
 setup:
 	python3 -m venv $(VENV)
@@ -42,3 +42,6 @@ configure-llm:
 
 check-data:
 	cd backend && .venv/bin/python ../scripts/check_implications.py > /dev/null
+
+check-context:
+	backend/.venv/bin/python scripts/build_context_index.py --check

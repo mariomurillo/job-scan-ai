@@ -190,21 +190,20 @@ def resolve(
 
     api_key = keys.get(provider)
     is_remote = _is_remote(info, base_url) if info.adapter != "none" else False
+    db_consent = bool(row and row.consent_at and row.consent_target == host_of(base_url))
+    db_resume_consent = bool(
+        row and row.resume_consent_at and row.resume_consent_target == host_of(base_url)
+    )
     if not is_remote:
         consent = True
-    elif source["provider"] == "env":
-        consent = settings.llm_remote_consent or settings.llm_allow_remote
-    else:
-        consent = bool(row and row.consent_at and row.consent_target == host_of(base_url))
-
-    if not is_remote:
         resume_consent = True
-    elif source["provider"] == "env":
-        resume_consent = settings.llm_resume_consent
     else:
-        resume_consent = bool(
-            row and row.resume_consent_at and row.resume_consent_target == host_of(base_url)
+        env_consent = source["provider"] == "env" and (
+            settings.llm_remote_consent or settings.llm_allow_remote
         )
+        env_resume_consent = source["provider"] == "env" and settings.llm_resume_consent
+        consent = env_consent or db_consent
+        resume_consent = env_resume_consent or db_resume_consent
 
     reason: Reason | None = None
     if info.adapter == "none":

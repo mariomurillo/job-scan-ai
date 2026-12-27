@@ -22,7 +22,7 @@ def test_ai_skill_as_skills_prints_exactly_the_display_last() -> None:
     assert skills[-1].text == "JPA/Hibernate" and skills[-1].user_fact_id == f.id
     out = text_of(res.draft, [f])
     line = next(ln for ln in out.splitlines() if "JPA/Hibernate" in ln)
-    assert line == "JPA/Hibernate" and "Acme" not in line
+    assert line.endswith(", JPA/Hibernate") and "Acme" not in line
 
 
 def test_skills_fact_without_skills_section_is_skipped_not_fatal() -> None:
@@ -38,3 +38,17 @@ def test_skills_fact_without_skills_section_is_skipped_not_fatal() -> None:
     doc = parse_resume(None, None, text)
     res = generate_draft(doc, build_resume_model(doc), JOB, user_facts=[f])
     assert res.ok and not any(i.op == "user_fact" for i in res.draft.items)
+
+
+def test_attested_bullet_cleanup_is_pending_and_verified() -> None:
+    from fact18_helpers import JPA, codes
+
+    fact = mk(canonical="jpa/hibernate", statement="I did feedback about JPA/Hibernate mappings.")
+    draft = gen([fact]).draft
+    item = next(i for i in draft.items if i.user_fact_id == fact.id)
+
+    assert item.op == "rephrase" and item.origin == "engine"
+    assert item.text == "Provided feedback about JPA/Hibernate mappings."
+    assert item.decision == "pending"
+    assert not codes(draft, [fact])
+    assert JPA not in item.text

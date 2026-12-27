@@ -20,7 +20,7 @@ _WORD_UNITS = {"yrs": "years", "yr": "years", "percent": "%"}
 _URL = re.compile(r"https?://[^\s,;)]+|www\.[^\s,;)]+|[\w.+-]+@[\w-]+\.[\w.-]+", re.IGNORECASE)
 _CAP = re.compile(r"\b[A-Z][\w&+#-]*(?:\.[A-Z]\w*)*(?:\s+[A-Z][\w&+#-]*)*")
 _WORD = re.compile(r"[^\W\d_]+(?:['+#][^\W\d_]+)?")
-_PRESENT = re.compile(r"\b(?:present|current)\b", re.IGNORECASE)
+_PRESENT = re.compile(r"\b(?:present|current(?:ly)?|now|ongoing|to\s+date)\b", re.IGNORECASE)
 
 
 def _numbers(text: str) -> set[str]:

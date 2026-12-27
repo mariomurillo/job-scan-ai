@@ -5,9 +5,13 @@ from statistics import median
 from typing import Any
 
 import pdfplumber
+from pdfminer.pdftypes import resolve1
+from pdfminer.psparser import PSLiteral
 
 from app.errors import ParseError
+from app.parsing.contact import _CITY_ST, _COUNTRY_RE
 from app.parsing.models import RawDoc
+from app.parsing.sections import _classify
 from app.schemas import FontUsage, LayoutInfo
 
 MAX_PAGES = 10
@@ -17,9 +21,14 @@ _Word = dict[str, Any]
 
 _DATE_TOKEN = re.compile(
     r"^(?:\d{1,4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
-    r"|present|current|now|to|[-/()\u2013\u2014,.]+)$",
+    r"|present|current(?:ly)?|now|ongoing|to|date|[-/()\u2013\u2014,.]+)$",
     re.I,
 )
+_SIDEBAR_CONTACT_RE = re.compile(
+    r"@|https?://|www\.|(?:linkedin|github|gitlab)\.com/|\+?\(?\d[\d\s().-]{7,}\d",
+    re.I,
+)
+_SIDEBAR_BULLET_RE = re.compile(r"^[•◦▪●■–—*·▫○◆►‣⁃-]\s+")
 MIN_GUTTER_PT = 6.0
 MIN_SIDE_ROWS = 6
 MIN_BAND = 0.25
@@ -178,6 +187,130 @@ def _page_parts(
     return out, deferred
 
 
+def _is_sidebar_contact_line(line: str) -> bool:
+    return bool(
+        _SIDEBAR_CONTACT_RE.search(line) or _CITY_ST.search(line) or _COUNTRY_RE.search(line)
+    )
+
+
+def _split_leading_sidebar_contact(side_first: str, big_lines: frozenset[str]) -> tuple[str, str]:
+    """Split a headless contact block from the top of Page 1's sidebar before the first heading."""
+    raw_lines = side_first.split("\n")
+    stop = len(raw_lines)
+    prev_blank = True
+    for i, line in enumerate(raw_lines):
+        s = line.strip()
+        if not s:
+            prev_blank = True
+            continue
+        if _classify(s, prev_blank=prev_blank, big=big_lines) is not None:
+            stop = i
+            break
+        prev_blank = False
+    if stop == 0:
+        return "", side_first
+    prefix_lines = raw_lines[:stop]
+    contact_lines: list[str] = []
+    contact_hits = 0
+    prev_was_contact = False
+    had_blank = False
+    for line in prefix_lines:
+        s = line.strip()
+        if not s:
+            had_blank = True
+            contact_lines.append("")
+            continue
+        unmarked = _SIDEBAR_BULLET_RE.sub("", s)
+        if _is_sidebar_contact_line(unmarked):
+            contact_hits += 1
+            prev_was_contact = True
+            had_blank = False
+            contact_lines.append(unmarked)
+        elif (
+            prev_was_contact
+            and not had_blank
+            and not _SIDEBAR_BULLET_RE.match(s)
+            and len(s.split()) <= 4
+            and len(s) <= 45
+        ):
+            # Wrapped URL or address continuation directly under the contact line.
+            had_blank = False
+            contact_lines.append(s)
+        else:
+            return "", side_first
+    if contact_hits == 0:
+        return "", side_first
+    contact_prefix = "\n".join(contact_lines).strip()
+    remaining = "\n".join(raw_lines[stop:]).lstrip("\n")
+    return contact_prefix, remaining
+
+
+def _insert_contact_after_header(page_text: str, contact_prefix: str) -> str:
+    """Place hoisted sidebar contact directly under the Page-1 name/title header."""
+    lines = page_text.split("\n")
+    i = 0
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i >= len(lines):
+        return contact_prefix
+    insert_after: int | None = None
+    first_s = lines[i].strip()
+    if (
+        _classify(first_s, prev_blank=False, big=frozenset()) is None
+        and len(first_s.split()) <= 8
+        and not first_s.endswith(".")
+    ):
+        insert_after = i
+        j = i + 1
+        while j < len(lines) and not lines[j].strip():
+            j += 1
+        if j < len(lines):
+            next_s = lines[j].strip()
+            next_is_prose_cont = (
+                j + 1 < len(lines)
+                and bool(lines[j + 1].strip())
+                and _classify(lines[j + 1].strip(), prev_blank=False, big=frozenset()) is None
+            )
+            if (
+                _classify(next_s, prev_blank=(j > i + 1), big=frozenset()) is None
+                and len(next_s.split()) <= 10
+                and not next_s.endswith(".")
+                and not next_is_prose_cont
+            ):
+                insert_after = j
+    if insert_after is None:
+        return f"{contact_prefix}\n\n{page_text.lstrip(chr(10))}"
+    head = "\n".join(lines[: insert_after + 1]).rstrip("\n")
+    tail = "\n".join(lines[insert_after + 1 :]).lstrip("\n")
+    if tail:
+        return f"{head}\n{contact_prefix}\n\n{tail}"
+    return f"{head}\n{contact_prefix}"
+
+
+def _winansi_fonts(page: pdfplumber.page.Page) -> set[str]:
+    fonts: set[str] = set()
+    resources = resolve1(page.page_obj.resources.get("Font", {}))
+    if not isinstance(resources, dict):
+        return fonts
+    for ref in resources.values():
+        font = resolve1(ref)
+        if not isinstance(font, dict):
+            continue
+        subtype = font.get("Subtype")
+        encoding = font.get("Encoding")
+        name = font.get("BaseFont")
+        if (
+            isinstance(subtype, PSLiteral)
+            and subtype.name == "Type1"
+            and isinstance(encoding, PSLiteral)
+            and encoding.name == "WinAnsiEncoding"
+            and isinstance(name, PSLiteral)
+            and isinstance(name.name, str)
+        ):
+            fonts.add(name.name)
+    return fonts
+
+
 def extract_pdf(data: bytes) -> RawDoc:
     try:
         pdf = pdfplumber.open(io.BytesIO(data))
@@ -205,10 +338,21 @@ def extract_pdf(data: bytes) -> RawDoc:
         tables = images = 0
         columns = 1
         pages_with_text = 0
-        for page in pages:
+        page0_has_side = False
+        page0_has_bside = False
+        for page_idx, page in enumerate(pages):
             width, height = float(page.width), float(page.height)
+            # WinAnsi uses the bullet glyph for code 127, which pdfminer leaves unmapped.
+            unresolved_bullets = [char for char in page.chars if char["text"] == "(cid:127)"]
+            if unresolved_bullets:
+                winansi_fonts = _winansi_fonts(page)
+                for char in unresolved_bullets:
+                    if char.get("fontname") in winansi_fonts:
+                        char["text"] = "•"
             words: list[_Word] = page.extract_words(
-                extra_attrs=["fontname", "size"], use_text_flow=False
+                extra_attrs=["fontname", "size"],
+                use_text_flow=False,
+                x_tolerance_ratio=0.15,
             )
             body: list[_Word] = []
             for w in words:
@@ -235,8 +379,12 @@ def extract_pdf(data: bytes) -> RawDoc:
             blines, bside = _page_parts(body, gutter, width)
             body_texts.append("\n".join(blines))
             if side:
+                if page_idx == 0:
+                    page0_has_side = True
                 side_texts.append("\n".join(side))
             if bside:
+                if page_idx == 0:
+                    page0_has_bside = True
                 side_body.append("\n".join(bside))
             tables += len(page.find_tables())
             images += len(page.images)
@@ -246,6 +394,27 @@ def extract_pdf(data: bytes) -> RawDoc:
         raise ParseError("corrupt_file", "The PDF could not be read.") from None
     finally:
         pdf.close()
+
+    if "column_order_uncertain" not in warnings:
+        frozen_big = frozenset(big_lines)
+        if page0_has_side and side_texts:
+            contact_prefix, remaining_side = _split_leading_sidebar_contact(
+                side_texts[0], frozen_big
+            )
+            if contact_prefix:
+                texts[0] = _insert_contact_after_header(texts[0], contact_prefix)
+                if remaining_side:
+                    side_texts[0] = remaining_side
+                else:
+                    side_texts.pop(0)
+        if page0_has_bside and side_body:
+            b_contact, b_remaining = _split_leading_sidebar_contact(side_body[0], frozen_big)
+            if b_contact:
+                body_texts[0] = _insert_contact_after_header(body_texts[0], b_contact)
+                if b_remaining:
+                    side_body[0] = b_remaining
+                else:
+                    side_body.pop(0)
 
     # Sidebars are appended after the main flow so they never split a column that continues
     # on the next page.

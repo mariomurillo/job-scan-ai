@@ -14,6 +14,61 @@ from app.parsing.models import RawDoc
 from app.schemas import FontUsage, LayoutInfo
 
 _PAGES_RE = re.compile(r"<(?:\w+:)?Pages>\s*(\d+)\s*</(?:\w+:)?Pages>")
+_BULLET_START = re.compile(
+    r"^[\-\u2022\u25e6\u25aa\u25cf\u25a0\u2013\u2014*\u00b7\u25ab\u25cb\u25c6\u25ba\u2023\u2043]\s*"
+)
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+_SKIP_TAGS = frozenset({qn("w:txbxContent"), qn("w:del"), _MC_FALLBACK, qn("w:pPr"), qn("w:rPr")})
+
+
+def _walk_para_parts(el: Any, out: list[str]) -> None:
+    for child in el:
+        tag = child.tag
+        if tag in _SKIP_TAGS:
+            continue
+        if tag == qn("w:t"):
+            if child.text:
+                out.append(child.text)
+        elif tag == qn("w:tab"):
+            out.append(" | ")
+        elif tag in (qn("w:br"), qn("w:cr")):
+            out.append("\n")
+        else:
+            _walk_para_parts(child, out)
+
+
+def _is_heading_para(p: Any, stripped: str) -> bool:
+    style_name = p.style.name if p.style and p.style.name else ""
+    if style_name in ("Heading 1", "Heading 2"):
+        return True
+    ppr = p._p.pPr
+    return bool(
+        ppr is not None
+        and ppr.find(qn("w:pBdr")) is not None
+        and stripped
+        and len(stripped.split()) <= 6
+    )
+
+
+def _para_text(p: Any) -> tuple[str, bool]:
+    """Return (extracted paragraph text, is_heading)."""
+    parts: list[str] = []
+    _walk_para_parts(p._p, parts)
+    txt = "".join(parts)
+    stripped = txt.strip()
+    if not stripped or not stripped.strip(" |"):
+        return "", False
+    is_heading = _is_heading_para(p, stripped)
+    if is_heading:
+        return stripped, True
+    style_name = p.style.name if p.style and p.style.name else ""
+    ppr = p._p.pPr
+    is_list = style_name.startswith("List Bullet") or (
+        ppr is not None and ppr.find(qn("w:numPr")) is not None
+    )
+    if is_list and not _BULLET_START.match(stripped):
+        txt = f"- {stripped}"
+    return txt, False
 
 
 def _unique_cells(row: Any) -> list[Any]:
@@ -117,11 +172,20 @@ def extract_docx(data: bytes) -> RawDoc:
     try:
         document = python_docx.Document(io.BytesIO(data))
         body_parts: list[str] = []
+        big_lines: set[str] = set()
         para_by_el = {p._p: p for p in document.paragraphs}
         table_by_el = {t._tbl: t for t in document.tables}
         for child in document.element.body.iterchildren():
             if child.tag == qn("w:p"):
-                body_parts.append(para_by_el[child].text if child in para_by_el else "")
+                if child in para_by_el:
+                    ptxt, is_head = _para_text(para_by_el[child])
+                    if is_head:
+                        if body_parts and body_parts[-1] != "":
+                            body_parts.append("")
+                        big_lines.add(ptxt)
+                    body_parts.append(ptxt)
+                else:
+                    body_parts.append("")
             elif child.tag == qn("w:tbl") and child in table_by_el:
                 body_parts.append(_table_text(table_by_el[child]))
         text = "\n".join(body_parts)
@@ -202,5 +266,10 @@ def extract_docx(data: bytes) -> RawDoc:
         extractable_ratio=1.0,
     )
     return RawDoc(
-        text=text, page_count=pages, layout=layout, header_footer_text=hf_text, warnings=warnings
+        text=text,
+        page_count=pages,
+        layout=layout,
+        header_footer_text=hf_text,
+        big_lines=frozenset(big_lines),
+        warnings=warnings,
     )
