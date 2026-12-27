@@ -1,4 +1,4 @@
-"""Plan 17f: documented gaps, pinned so a change is noticed (see .agents/docs/resume-generation.md)."""
+"""Plan 17f: documented gaps, pinned so changes are noticed (.agents/docs/resume-generation.md)."""
 
 import io
 import zipfile

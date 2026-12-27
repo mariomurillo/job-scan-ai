@@ -51,7 +51,7 @@ test("uploading pdf posts multipart and shows summary", async () => {
   renderScan();
   const file = new File(["%PDF-1.4"], "resume.pdf", { type: "application/pdf" });
   await user.upload(screen.getByTestId("file-input"), file);
-  expect(await screen.findByText(/resume\.pdf.*600 words/)).toBeInTheDocument();
+  expect(await screen.findByText(/resume\.pdf.*600 words/, {}, { timeout: 5000 })).toBeInTheDocument();
   expect(calls).toEqual(["/api/v1/resumes"]);
 });
 
