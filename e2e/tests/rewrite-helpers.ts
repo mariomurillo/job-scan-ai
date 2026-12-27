@@ -30,7 +30,9 @@ export async function downloaded(page: Page, click: () => Promise<void>): Promis
   await click();
   // The confirmation appears when implied skills or facts you added are in the draft.
   const ok = page.getByRole("dialog").getByRole("button", { name: "Confirm and continue" });
-  if (await ok.isVisible({ timeout: 1500 }).catch(() => false)) await ok.click();
+  if (await ok.waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false)) {
+    await ok.click();
+  }
   const dl = await dlP;
   return readFileSync((await (dl as Download).path()) as string);
 }
