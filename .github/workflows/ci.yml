@@ -27,10 +27,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    outputs:
+      docs: ${{ steps.filter.outputs.docs }}
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      docker: ${{ steps.filter.outputs.docker }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            docs:
+              - '.agents/**'
+              - '**/*.md'
+              - 'scripts/build_context_index.py'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+              - 'scripts/check_backend_coverage.py'
+              - 'scripts/check_implications.py'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            docker:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'docker-compose*.yml'
+              - '**/Dockerfile'
+              - 'scripts/smoke.sh'
+              - '.github/workflows/ci.yml'
+            e2e:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'e2e/**'
+              - '.github/workflows/ci.yml'
+
   docs-context:
     name: Docs & Context Index
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch' || inputs.pipeline == 'all' || inputs.pipeline == 'docs'
+    needs: changes
+    if: >-
+      always() &&
+      needs.changes.result != 'failure' &&
+      needs.changes.result != 'cancelled' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.pipeline == 'all' || inputs.pipeline == 'docs')) ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.docs == 'true')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,7 +100,16 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch' || inputs.pipeline == 'all' || inputs.pipeline == 'backend'
+    needs: changes
+    if: >-
+      always() &&
+      needs.changes.result != 'failure' &&
+      needs.changes.result != 'cancelled' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.pipeline == 'all' || inputs.pipeline == 'backend')) ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -59,7 +122,7 @@ jobs:
           cache-dependency-path: backend/pyproject.toml
 
       - name: Install backend dependencies
-        run: python -m pip install --upgrade pip && pip install -e "backend[dev]"
+        run: python -m pip install --upgrade pip && pip install -e "backend[dev]" pytest-xdist
 
       - name: Lint backend
         working-directory: backend
@@ -75,7 +138,7 @@ jobs:
 
       - name: Run backend tests with coverage
         working-directory: backend
-        run: pytest --cov=app --cov-report=term-missing --cov-report=json:coverage.json
+        run: pytest -n auto --cov=app --cov-report=term-missing --cov-report=json:coverage.json
 
       - name: Check backend coverage
         run: python scripts/check_backend_coverage.py
@@ -86,7 +149,16 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch' || inputs.pipeline == 'all' || inputs.pipeline == 'frontend'
+    needs: changes
+    if: >-
+      always() &&
+      needs.changes.result != 'failure' &&
+      needs.changes.result != 'cancelled' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.pipeline == 'all' || inputs.pipeline == 'frontend')) ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.frontend == 'true')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -121,7 +193,16 @@ jobs:
   docker-smoke:
     name: Docker Smoke
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch' || inputs.pipeline == 'all' || inputs.pipeline == 'docker-smoke'
+    needs: changes
+    if: >-
+      always() &&
+      needs.changes.result != 'failure' &&
+      needs.changes.result != 'cancelled' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.pipeline == 'all' || inputs.pipeline == 'docker-smoke')) ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.docker == 'true')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -129,10 +210,31 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Build backend image with GHA cache
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          load: true
+          tags: job-scan-ai-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build frontend image with GHA cache
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          load: true
+          tags: job-scan-ai-frontend:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
       - name: Prepare data directory permissions
         run: mkdir -p data && sudo chown -R 1000:1000 data
 
       - name: Run smoke test
+        env:
+          COMPOSE_PROJECT_NAME: job-scan-ai
+          SMOKE_NO_BUILD: "1"
         run: bash scripts/smoke.sh
 
       - name: Verify frontend availability
@@ -140,16 +242,29 @@ jobs:
 
       - name: Collect container logs on failure
         if: failure()
+        env:
+          COMPOSE_PROJECT_NAME: job-scan-ai
         run: docker compose ps && docker compose logs --tail=60 --no-color backend frontend
 
       - name: Tear down Docker Compose stack
         if: always()
+        env:
+          COMPOSE_PROJECT_NAME: job-scan-ai
         run: docker compose down -v --remove-orphans
 
   e2e:
     name: E2E
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch' || inputs.pipeline == 'all' || inputs.pipeline == 'e2e'
+    needs: changes
+    if: >-
+      always() &&
+      needs.changes.result != 'failure' &&
+      needs.changes.result != 'cancelled' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.pipeline == 'all' || inputs.pipeline == 'e2e')) ||
+        (github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -211,3 +326,24 @@ jobs:
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    needs: [docs-context, backend, frontend, docker-smoke, e2e]
+    if: always()
+    steps:
+      - name: Verify all executed jobs passed
+        run: |
+          for res in \
+            "${{ needs.docs-context.result }}" \
+            "${{ needs.backend.result }}" \
+            "${{ needs.frontend.result }}" \
+            "${{ needs.docker-smoke.result }}" \
+            "${{ needs.e2e.result }}"; do
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              echo "CI Gate failed: job result was '$res'"
+              exit 1
+            fi
+          done
+          echo "CI Gate passed"

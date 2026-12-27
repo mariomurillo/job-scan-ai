@@ -17,7 +17,11 @@ wait_health() {
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
-docker compose up --build -d
+if [ "${SMOKE_NO_BUILD:-0}" = "1" ]; then
+  docker compose up -d
+else
+  docker compose up --build -d
+fi
 wait_health
 
 resume_text="Jane Doe. jane@example.com. 555-123-4567. Senior software engineer with eight years of experience. Skills: Python, SQL, Docker, FastAPI, project management. Experience: Acme Corp, Senior Engineer 2018-2024. Built APIs and data pipelines. Education: BSc Computer Science."
