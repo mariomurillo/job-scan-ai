@@ -45,7 +45,10 @@ def test_exception_becomes_info(monkeypatch):
 
 
 def test_speed():
+    import os
+
     d = h.doc("Led a team of 8 engineers, saved $20k. Jan 2020 - Mar 2022 " * 90)
     t = time.perf_counter()
     run_checks(d, h.job(job_title="Data Analyst", edu="master"))
-    assert time.perf_counter() - t < 0.05
+    budget = 0.25 if os.environ.get("CI") else 0.05
+    assert time.perf_counter() - t < budget

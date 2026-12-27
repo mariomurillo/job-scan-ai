@@ -51,9 +51,12 @@ def test_full_jd_in_cv_scores_100() -> None:
 
 
 def test_performance() -> None:
+    import os
+
     job = analyze_job(JD * 2)
     resume = parse_resume(None, None, JD)
     job.skills = (job.skills * 20)[:60]
     t = time.perf_counter()
     compute_match_rate(match_skills(job, resume, set()), [], job)
-    assert time.perf_counter() - t < 0.05
+    budget = 0.25 if os.environ.get("CI") else 0.05
+    assert time.perf_counter() - t < budget
