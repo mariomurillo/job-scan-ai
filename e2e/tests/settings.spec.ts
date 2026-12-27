@@ -5,7 +5,8 @@ test.skip(!!process.env.E2E_BASE_URL, "needs the fake provider and a backend sta
 test.describe.configure({ mode: "serial" });
 
 test.beforeEach(async ({ page }) => {
-  await putLlm(page, { provider: "none", target: "openai_compatible", base_url: null, model: null });
+  await putLlm(page, { target: "openai_compatible", base_url: "", model: "" });
+  await putLlm(page, { provider: "none" });
 });
 test.afterAll(async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL });

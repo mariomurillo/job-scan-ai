@@ -45,6 +45,7 @@ test("AI-extracted skills are confirmable with an experience; traps are not", as
   await expect(dlg.locator("#err-entry")).toBeVisible();
   await expect(dlg.getByLabel(STR.statement)).toHaveValue(BULLET);
   await pickEntry(dlg, 0);
+  await dlg.getByLabel(STR.attest).check();
   await dlg.getByRole("button", { name: STR.submit }).click();
   const list = page.getByRole("region", { name: "Added by you" });
   await expect(list).toContainText(BULLET);
