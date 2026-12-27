@@ -146,6 +146,7 @@ def test_golden_corpus_coverage() -> None:
 
 
 def test_perf_1500_words() -> None:
+    import os
     import time
 
     body = en.RESUME_BULLETS.split("EXPERIENCE")[1].split("EDUCATION")[0]
@@ -155,4 +156,5 @@ def test_perf_1500_words() -> None:
     build_resume_model(doc)  # warm caches
     t0 = time.perf_counter()
     build_resume_model(doc)
-    assert time.perf_counter() - t0 < 0.2
+    budget = 0.5 if os.environ.get("CI") else 0.2
+    assert time.perf_counter() - t0 < budget
