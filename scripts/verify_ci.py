@@ -456,6 +456,17 @@ def _head_matches_remote() -> bool:
     return rc_h == 0 and rc_u == 0 and head == upstream
 
 
+def _remote_worktree_ready() -> tuple[bool, str]:
+    rc, status = _git("status", "--porcelain")
+    if rc != 0:
+        return False, "Unable to inspect the working tree."
+    if status:
+        return False, "Uncommitted changes cannot be verified by GitHub Actions; commit and push them first."
+    if not _head_matches_remote():
+        return False, "HEAD must match its pushed upstream before remote verification."
+    return True, "ok"
+
+
 def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
     ok, reason = _gh_ready()
     if not ok:
@@ -624,17 +635,20 @@ def main(argv: list[str] | None = None) -> int:
     if not pipeline:
         pipeline = detect_pipeline_from_git()
 
-    mode = args.mode
-    if mode == "auto":
-        gh_ok, _ = _gh_ready()
-        needs_docker = pipeline in ("docker-smoke", "fullstack-docker")
-        if _head_matches_remote() and gh_ok and (needs_docker or not shutil.which("docker")):
-            mode = "remote"
-        else:
-            mode = "local"
-
+    mode = "remote" if args.mode == "auto" else args.mode
     if mode == "remote":
-        rc, payload = run_remote(pipeline, args.timeout)
+        ready, reason = _remote_worktree_ready()
+        if ready:
+            rc, payload = run_remote(pipeline, args.timeout)
+        else:
+            rc, payload = 2, {
+                "pipeline": pipeline,
+                "mode": "remote",
+                "status": "prereq_error",
+                "ref": "unverified",
+                "duration_s": 0.0,
+                "steps": [{"name": "remote-worktree", "status": "prereq_error", "excerpt": reason}],
+            }
     else:
         rc, payload = run_local(pipeline, targets, args.fail_fast, args.warn_context, args.timeout)
 
