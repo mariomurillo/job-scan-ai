@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: archived
+archived_at: 2026-12-27
 created: 2026-12-27
 scope: backend
 ci_pipelines:
@@ -12,7 +13,7 @@ requires_docker_smoke: false
 
 # Spec de seguimiento: logging y observabilidad
 
-**Estado:** propuesta (2026-12-27). Origen: [spec de logging finalizada y archivada](../history/specs/logging-observability-spec.md). El usuario dio por finalizada esa entrega y solicitó registrar por separado lo que falta; el cierre no afirma que cada criterio anterior se haya cumplido.
+**Estado:** finalizada y archivada por decisión del usuario (2026-12-27). Origen: [spec de logging finalizada y archivada](logging-observability-spec.md). Pendientes de auditoría trasladados a la [nueva spec de seguimiento](../../specs/logging-privacy-audit-spec.md). El usuario dio por finalizada esa entrega y solicitó registrar por separado lo que falta; el cierre no afirma que cada criterio anterior se haya cumplido.
 
 ## Contexto y alcance
 
@@ -39,7 +40,7 @@ Completar y verificar las partes aún abiertas sin cambiar el consentimiento, re
 
 ### Contrato de verificación automatizada
 
-Delegar la ejecución al skill `ci-pipeline-verification` (`python3 scripts/verify_ci.py --from-spec .agents/specs/logging-observability-follow-up-spec.md --mode auto`) en lugar de lanzar suites o loops Docker manualmente:
+Delegar la ejecución al skill `ci-pipeline-verification` (`python3 scripts/verify_ci.py --from-spec .agents/history/specs/logging-observability-follow-up-spec.md --mode auto`) en lugar de lanzar suites o loops Docker manualmente:
 
 | Criterio | Pipeline | Job / Objetivo | Tipo |
 | --- | --- | --- | --- |
@@ -53,3 +54,7 @@ Delegar la ejecución al skill `ci-pipeline-verification` (`python3 scripts/veri
 ## Fuera de alcance
 
 Cambiar modelos, prompts o algoritmos de negocio, habilitar telemetría, imponer retención en el host o agregar servicios externos.
+
+## Evidencia de cierre
+
+GitHub Actions, modo remoto, commit `9cb2cec`, ejecución [52204164270](https://github.com/mariomurillo/job-scan-ai/actions/runs/52204164270), 2026-12-28 UTC: backend con cobertura, documentación, Docker Smoke, ambos shards E2E y CI Gate aprobados; frontend omitido por filtro de rutas. El cierre no afirma que se haya completado la auditoría integral pendiente.

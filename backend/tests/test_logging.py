@@ -66,3 +66,147 @@ def test_request_ids_routes_and_unexpected_errors_are_safe(
         assert "PRIVATE_PATH_MARKER" not in text
         assert "PRIVATE_QUERY_MARKER" not in text
         assert "PRIVATE_EXCEPTION_MARKER" not in text
+
+
+def test_health_is_silent_and_5xx_is_logged_once_at_error_level(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = create_app(Settings(data_dir=tmp_path, log_level="not-a-level"))
+
+    @app.get("/diagnostic/failure")
+    def failure() -> None:
+        raise RuntimeError("PRIVATE_5XX_MARKER")
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        caplog.clear()
+        health = client.get("/api/v1/health")
+        assert health.status_code == 200
+        assert not any("event=http_request" in rec.getMessage() for rec in caplog.records)
+
+        caplog.clear()
+        failed = client.get("/diagnostic/failure")
+
+    assert failed.status_code == 500
+    request_id = failed.headers["x-request-id"]
+    summaries = [rec for rec in caplog.records if "event=http_request" in rec.getMessage()]
+    assert len(summaries) == 1
+    assert summaries[0].levelno == logging.ERROR
+    assert "route=/diagnostic/failure status=500" in summaries[0].getMessage()
+    assert request_id in summaries[0].getMessage()
+    assert "PRIVATE_5XX_MARKER" not in summaries[0].getMessage()
+    assert logging.getLogger("resumatch").level == logging.INFO
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+@pytest.mark.parametrize("code", ["timeout", "auth_failed", "invalid_response"])
+def test_scan_provider_failure_is_classified_without_sensitive_data(
+    caplog: pytest.LogCaptureFixture, level: int, code: str
+) -> None:
+    from app.llm.errors import ProviderError
+    from app.services.scan_service import _call_extractor
+
+    class FailedExtractor:
+        name = "PRIVATE_PROVIDER_MARKER"
+
+        def extract(self, text: str, timeout: float):
+            try:
+                raise ValueError("PRIVATE_RESPONSE_MARKER https://PRIVATE_URL_MARKER")
+            except ValueError as exc:
+                raise ProviderError(code) from exc
+
+    with caplog.at_level(level):
+        record, warnings = _call_extractor(
+            FailedExtractor(), "PRIVATE_MODEL_MARKER", True, "PRIVATE_JOB_MARKER"
+        )
+    assert record is None and warnings == ["llm_unavailable"]
+    text = "\n".join(record.getMessage() for record in caplog.records)
+    assert "fallback=deterministic" in text
+    assert f"error={code}" in text
+    assert "provider=unknown" in text
+    assert all(
+        marker not in text
+        for marker in (
+            "PRIVATE_PROVIDER_MARKER",
+            "PRIVATE_RESPONSE_MARKER",
+            "PRIVATE_URL_MARKER",
+            "PRIVATE_MODEL_MARKER",
+            "PRIVATE_JOB_MARKER",
+        )
+    )
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+def test_http_4xx_summary_is_utc_and_excludes_sensitive_request_data(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, level: int
+) -> None:
+    app = create_app(Settings(data_dir=tmp_path))
+    client = TestClient(app)
+    secret = "PRIVATE_HTTP4XX_MARKER"
+
+    with caplog.at_level(level):
+        response = client.post(
+            f"/api/v1/resumes?search={secret}",
+            json={"name": secret, "text": secret},
+        )
+
+    assert response.status_code == 422
+    request_id = response.headers["x-request-id"]
+    summaries = [r for r in caplog.records if "event=http_request" in r.getMessage()]
+    assert len(summaries) == 1
+    summary = summaries[0]
+    assert summary.levelno == logging.INFO
+    assert "outcome=rejected" in summary.getMessage()
+    assert "status=422" in summary.getMessage()
+    assert "route=/api/v1/resumes" in summary.getMessage()
+    assert request_id in summary.getMessage()
+
+    # Check the configured formatter itself; caplog's message-only records do not
+    # include timestamps, so format a captured record with the production formatter.
+    from app.logging_config import UTCFormatter
+
+    rendered = UTCFormatter("%(asctime)s %(message)s", "%Y-%m-%dT%H:%M:%S%z").format(summary)
+    assert rendered[19:24] == "+0000"
+    captured = "\n".join(r.getMessage() for r in caplog.records)
+    assert secret not in captured
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+def test_successful_provider_logs_do_not_contain_request_or_response_data(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, level: int
+) -> None:
+    from app.llm.openai import OpenAIExtractor
+    from app.llm.registry import PROVIDERS
+
+    markers = (
+        "PRIVATE_CV_MARKER",
+        "PRIVATE_JOB_MARKER",
+        "PRIVATE_FACT_MARKER",
+        "PRIVATE_LOCATION_MARKER",
+        "PRIVATE_FILENAME_MARKER",
+        "PRIVATE_QUERY_MARKER",
+        "PRIVATE_URL_MARKER",
+        "PRIVATE_KEY_MARKER",
+        "PRIVATE_RESPONSE_MARKER",
+    )
+    adapter = OpenAIExtractor(PROVIDERS["openai"], "PRIVATE_MODEL_MARKER", None, markers[7])
+
+    def fake_post(url, headers, payload, timeout, *, provider):
+        return {
+            "choices": [
+                {
+                    "finish_reason": markers[8],
+                    "message": {"content": '{"skills": []}'},
+                }
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+            "diagnostic": markers[8],
+        }
+
+    monkeypatch.setattr("app.llm._common.http.post_json", fake_post)
+    with caplog.at_level(level, logger="resumatch.llm.usage"):
+        assert adapter.extract(" ".join(markers)) == []
+    text = "\n".join(record.getMessage() for record in caplog.records)
+    assert "event=llm_usage" in text
+    assert all(marker not in text for marker in (*markers, "PRIVATE_MODEL_MARKER"))
+    if level == logging.DEBUG:
+        assert "finish_reason=unknown" in text

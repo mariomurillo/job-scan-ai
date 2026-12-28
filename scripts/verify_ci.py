@@ -456,6 +456,31 @@ def _head_matches_remote() -> bool:
     return rc_h == 0 and rc_u == 0 and head == upstream
 
 
+def _remote_worktree_ready() -> tuple[bool, str]:
+    rc, status = _git("status", "--porcelain")
+    if rc != 0:
+        return False, "Unable to inspect the working tree."
+    if status:
+        return False, "Uncommitted changes cannot be verified by GitHub Actions; commit and push them first."
+    if not _head_matches_remote():
+        return False, "HEAD must match its pushed upstream before remote verification."
+    return True, "ok"
+
+
+def _required_jobs_passed(pipeline: str, jobs: list[dict[str, Any]]) -> bool:
+    required = {
+        "docs": {"Docs & Context Index"},
+        "backend": {"Backend"},
+        "frontend": {"Frontend"},
+        "docker-smoke": {"Docker Smoke"},
+        "e2e": {"E2E (1/2)", "E2E (2/2)"},
+        "fast": {"Docs & Context Index", "Backend", "Frontend", "Docker Smoke", "E2E (1/2)", "E2E (2/2)"},
+        "fullstack-docker": {"Docs & Context Index", "Backend", "Frontend", "Docker Smoke", "E2E (1/2)", "E2E (2/2)"},
+    }
+    successful = {job.get("name") for job in jobs if job.get("conclusion") == "success"}
+    return required.get(pipeline, set()) <= successful and "CI Gate" in successful
+
+
 def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
     ok, reason = _gh_ready()
     if not ok:
@@ -558,7 +583,11 @@ def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
         }
         for j in jobs
     ]
-    passed = watch.returncode == 0 and meta.get("conclusion") == "success"
+    passed = (
+        watch.returncode == 0
+        and meta.get("conclusion") == "success"
+        and _required_jobs_passed(pipeline, jobs)
+    )
     payload: dict[str, Any] = {
         "pipeline": pipeline,
         "mode": "remote",
@@ -568,7 +597,9 @@ def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
         "duration_s": round(time.monotonic() - t0, 2),
         "steps": steps,
     }
-    if not passed:
+    if meta.get("conclusion") == "success" and not _required_jobs_passed(pipeline, jobs):
+        payload["failure_excerpt"] = "Required jobs did not run successfully for this pipeline."
+    elif not passed:
         fail_log = subprocess.run(
             ["gh", "run", "view", str(run_id), "--log-failed"],
             cwd=REPO_ROOT,
@@ -624,17 +655,21 @@ def main(argv: list[str] | None = None) -> int:
     if not pipeline:
         pipeline = detect_pipeline_from_git()
 
-    mode = args.mode
-    if mode == "auto":
-        gh_ok, _ = _gh_ready()
-        needs_docker = pipeline in ("docker-smoke", "fullstack-docker")
-        if _head_matches_remote() and gh_ok and (needs_docker or not shutil.which("docker")):
-            mode = "remote"
-        else:
-            mode = "local"
-
+    mode = "remote" if args.mode == "auto" else args.mode
     if mode == "remote":
-        rc, payload = run_remote(pipeline, args.timeout)
+        ready, reason = _remote_worktree_ready()
+        if ready:
+            rc, payload = run_remote(pipeline, args.timeout)
+        else:
+            rc, payload = 2, {
+                "pipeline": pipeline,
+                "mode": "remote",
+                "status": "prereq_error",
+                "ref": "unverified",
+                "duration_s": 0.0,
+                "steps": [{"name": "remote-worktree", "status": "prereq_error",
+                           "duration_s": 0.0, "exit_code": 2, "excerpt": reason}],
+            }
     else:
         rc, payload = run_local(pipeline, targets, args.fail_fast, args.warn_context, args.timeout)
 

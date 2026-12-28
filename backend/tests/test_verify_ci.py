@@ -135,3 +135,34 @@ def test_remote_missing_gh_returns_exit_2(monkeypatch: pytest.MonkeyPatch) -> No
     assert rc == 2
     assert payload["status"] == "prereq_error"
     assert any(s["name"] == "gh-auth" for s in payload["steps"])
+
+
+def test_auto_never_falls_back_to_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load_verify_ci()
+    monkeypatch.setattr(mod, "_remote_worktree_ready", lambda: (False, "uncommitted"))
+    monkeypatch.setattr(mod, "run_local", lambda *args: pytest.fail("unexpected local fallback"))
+    assert mod.main(["--pipeline", "backend", "--mode", "auto"]) == 2
+
+
+def test_remote_requires_clean_pushed_commit(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load_verify_ci()
+    monkeypatch.setattr(mod, "_git", lambda *args: (0, " M file.py"))
+    assert mod._remote_worktree_ready()[0] is False
+    monkeypatch.setattr(mod, "_git", lambda *args: (0, ""))
+    monkeypatch.setattr(mod, "_head_matches_remote", lambda: False)
+    assert mod._remote_worktree_ready()[0] is False
+    monkeypatch.setattr(mod, "_head_matches_remote", lambda: True)
+    assert mod._remote_worktree_ready()[0] is True
+
+
+def test_remote_requires_selected_jobs_and_gate() -> None:
+    mod = _load_verify_ci()
+    jobs = [
+        {"name": "Backend", "conclusion": "success"},
+        {"name": "CI Gate", "conclusion": "success"},
+    ]
+    assert mod._required_jobs_passed("backend", jobs)
+    assert not mod._required_jobs_passed("docs", jobs)
+    jobs[0]["conclusion"] = "skipped"
+    assert not mod._required_jobs_passed("backend", jobs)
+    assert not mod._required_jobs_passed("backend", [])

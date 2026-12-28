@@ -469,7 +469,7 @@ def _apply_summary_synthesis(
         synth_text = parse_summary(raw)
     except (ProviderError, ValueError, TypeError, KeyError, AttributeError):
         logger.warning(
-            "event=rewrite_llm_stage outcome=fallback stage=summary_synthesis "
+            "event=rewrite_llm_stage operation=rewrite outcome=fallback stage=summary_synthesis "
             "reason=provider_or_response_error"
         )
         if not prior_call_ran:
@@ -477,7 +477,7 @@ def _apply_summary_synthesis(
         return False
     except Exception:  # noqa: BLE001
         logger.warning(
-            "event=rewrite_llm_stage outcome=fallback stage=summary_synthesis "
+            "event=rewrite_llm_stage operation=rewrite outcome=fallback stage=summary_synthesis "
             "reason=unexpected_error"
         )
         if not prior_call_ran:
@@ -719,10 +719,18 @@ def _apply_skill_categorization(
         )
         parsed = parse_skill_groups(raw, verified_skill_texts)
     except ProviderError:
+        logger.warning(
+            "event=rewrite_llm_stage operation=rewrite stage=skill_categorization "
+            "outcome=fallback reason=provider_error"
+        )
         if not prior_call_ran:
             out.warnings.append("llm_unavailable")
         return
     except Exception:  # noqa: BLE001
+        logger.warning(
+            "event=rewrite_llm_stage operation=rewrite stage=skill_categorization "
+            "outcome=fallback reason=invalid_response"
+        )
         return
 
     if parsed is None:
@@ -840,9 +848,17 @@ def apply_llm_edits(
                     payload,
                 )
             except (ProviderError, ValueError, TypeError, KeyError, AttributeError):
+                logger.warning(
+                    "event=rewrite_llm_stage operation=rewrite stage=edits "
+                    "outcome=fallback reason=provider_or_response_error"
+                )
                 out.warnings.append("llm_unavailable")
                 return out
             except Exception:  # noqa: BLE001 - any provider bug degrades, never a 500
+                logger.warning(
+                    "event=rewrite_llm_stage operation=rewrite stage=edits "
+                    "outcome=fallback reason=unexpected_error"
+                )
                 out.warnings.append("llm_unavailable")
                 return out
             call_a_ran = True

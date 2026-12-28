@@ -246,14 +246,23 @@ def _completer(db: Session, settings: Settings, keys: KeyStore | None) -> TextCo
     """The usable provider, or a 409 BEFORE anything is generated or sent (plan 16d)."""
     unavailable = AppError("llm_rewrite_unavailable", "LLM rewriting is not available.", 409)
     if keys is None:
-        logger.warning("event=rewrite_llm outcome=omitted reason=provider_unavailable")
+        logger.warning(
+            "event=rewrite_llm operation=rewrite stage=configuration "
+            "outcome=omitted reason=provider_unavailable"
+        )
         raise unavailable
     r = resolve(db, settings, keys)
     if not r.usable:
-        logger.warning("event=rewrite_llm outcome=omitted reason=provider_unavailable")
+        logger.warning(
+            "event=rewrite_llm operation=rewrite stage=configuration "
+            "outcome=omitted reason=provider_unavailable"
+        )
         raise unavailable
     if r.is_remote and not r.resume_consent:
-        logger.info("event=rewrite_llm outcome=omitted reason=consent_required")
+        logger.info(
+            "event=rewrite_llm operation=rewrite stage=configuration "
+            "outcome=omitted reason=consent_required"
+        )
         raise AppError(
             "resume_consent_required",
             "Sending your resume to this provider needs your explicit consent.",
@@ -262,7 +271,10 @@ def _completer(db: Session, settings: Settings, keys: KeyStore | None) -> TextCo
         )
     comp = get_completer(r)
     if comp is None:
-        logger.warning("event=rewrite_llm outcome=omitted reason=provider_unavailable")
+        logger.warning(
+            "event=rewrite_llm operation=rewrite stage=configuration "
+            "outcome=omitted reason=provider_unavailable"
+        )
         raise unavailable
     return comp
 
@@ -300,11 +312,14 @@ def create(
 ) -> RewriteOut:  # fmt: skip
     t0 = time.perf_counter()
     if body.use_llm:
-        logger.info("event=rewrite_llm outcome=attempted")
+        logger.info("event=rewrite_llm operation=rewrite stage=configuration outcome=attempted")
         comp = _completer(db, settings, keys)
     else:
         comp = None
-        logger.debug("event=rewrite_llm outcome=omitted reason=disabled")
+        logger.debug(
+            "event=rewrite_llm operation=rewrite stage=configuration "
+            "outcome=omitted reason=disabled"
+        )
     options = _options(body)
     scan, resume, doc, model, job, ex, result = _generate(db, settings, scan_id, options)
     facts, warns, limit = _copied_facts(db, body, resume.id, result.draft, model, job)
@@ -314,15 +329,18 @@ def create(
         scan, resume, doc, model, job, ex, result = _generate(
             db, settings, scan_id, options, facts, loc
         )
+    llm_started = time.perf_counter()
     llm = _llm_step(comp, doc, model, job, ex, facts, result, options, loc)
     if llm is not None:
         result = llm.result
         warns = [*warns, *llm.warnings]
         logger.info(
-            "event=rewrite_llm outcome=%s accepted=%d rejected=%d",
+            "event=rewrite_llm operation=rewrite stage=complete "
+            "outcome=%s accepted=%d rejected=%d duration_ms=%.0f",
             "accepted" if llm.accepted else ("fallback" if llm.rejected else "unchanged"),
             llm.accepted,
             llm.rejected,
+            (time.perf_counter() - llm_started) * 1000,
         )
     now = now_iso()
     row = Rewrite(id=str(uuid.uuid4()), scan_id=scan.id, resume_id=resume.id, created_at=now)
@@ -357,7 +375,7 @@ def create(
         db.rollback()
         raise
     logger.info(
-        "event=rewrite_create outcome=success duration_ms=%.0f "
+        "event=rewrite_create operation=rewrite stage=complete outcome=success duration_ms=%.0f "
         "changes=%d gaps=%d violations=%d llm=%s",
         (time.perf_counter() - t0) * 1000,
         len(result.draft.changes),

@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 from app.llm import http
 from app.llm.base import ExtractedSkill, LlmUsage
-from app.llm.errors import ProviderError, budget_for
+from app.llm.errors import MESSAGES, ProviderError, budget_for
 from app.llm.prompt import (
     MAX_OUTPUT_TOKENS,
     MAX_TOKENS_SCAN,
@@ -248,7 +248,13 @@ class BaseAdapter:
             in {"openai", "azure_openai", "anthropic", "gemini", "ollama", "openai_compat"}
             else "unknown"
         )
-        operation = task if task in {"scan", "rewrite", "complete"} else "unknown"
+        operation = (
+            "rewrite"
+            if task in {"rewrite_a", "rewrite_b", "rewrite_c"}
+            else task
+            if task in {"scan", "rewrite", "complete", "settings_test"}
+            else "unknown"
+        )
         usage_logger.info(
             "event=llm_usage operation=%s provider=%s outcome=success in_tok=%d out_tok=%d "
             "reason_tok=%d cached_tok=%d cache_hit=%d",
@@ -276,13 +282,70 @@ class BaseAdapter:
         )
         budget = budget_for(self.is_local) if timeout_s is None else timeout_s
         started = time.perf_counter()
-        data = http.post_json(url, headers, body, budget, provider=self.name)
+        locality = "local" if self.is_local else "remote"
+        provider = (
+            self.name
+            if self.name
+            in {"openai", "azure_openai", "anthropic", "gemini", "ollama", "openai_compat"}
+            else "unknown"
+        )
+        operation = (
+            "rewrite"
+            if task in {"rewrite_a", "rewrite_b", "rewrite_c"}
+            else task
+            if task in {"scan", "rewrite", "complete", "settings_test"}
+            else "unknown"
+        )
+        try:
+            data = http.post_json(url, headers, body, budget, provider=self.name)
+        except ProviderError as exc:
+            code = exc.code if exc.code in MESSAGES else "provider_error"
+            usage_logger.debug(
+                "event=llm_request stage=http operation=%s provider=%s outcome=failed "
+                "duration_ms=%d locality=%s error=%s fallback=caller",
+                operation,
+                provider,
+                int((time.perf_counter() - started) * 1000),
+                locality,
+                code,
+            )
+            raise
+        except Exception:
+            usage_logger.debug(
+                "event=llm_request stage=http operation=%s provider=%s outcome=failed "
+                "duration_ms=%d locality=%s error=internal fallback=caller",
+                operation,
+                provider,
+                int((time.perf_counter() - started) * 1000),
+                locality,
+            )
+            raise
         self.last_usage = self._usage(data)
         self._log_usage(task, self.last_usage)
+        choice = None
+        try:
+            choices = data.get("choices")
+            choice = choices[0] if isinstance(choices, list) and choices else None
+            reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+        except (AttributeError, TypeError, IndexError):
+            reason = None
+        safe_reasons = {
+            "stop",
+            "length",
+            "tool_calls",
+            "content_filter",
+            "function_call",
+            "unknown",
+        }
+        finish_reason = reason if isinstance(reason, str) and reason in safe_reasons else "unknown"
         usage_logger.debug(
-            "event=llm_request stage=http outcome=success duration_ms=%d locality=%s",
+            "event=llm_request stage=http operation=%s provider=%s outcome=success "
+            "duration_ms=%d locality=%s finish_reason=%s",
+            operation,
+            provider,
             int((time.perf_counter() - started) * 1000),
-            "local" if self.is_local else "remote",
+            locality,
+            finish_reason,
         )
         return data
 

@@ -5,7 +5,7 @@ archived_at: 2026-12-27
 
 # Spec: logging y diagnóstico de flujos de IA
 
-Estado: finalizado y archivado por decisión del usuario, 2026-12-27. El alcance implementado y los criterios pendientes se distinguen en la [spec de seguimiento](../../specs/logging-observability-follow-up-spec.md). Este documento se conserva como referencia histórica.
+Estado: finalizado y archivado por decisión del usuario, 2026-12-27. El alcance implementado y los criterios pendientes se distinguen en la [spec de seguimiento](logging-observability-follow-up-spec.md). Este documento se conserva como referencia histórica.
 
 ## Problema y situación actual
 
