@@ -65,7 +65,14 @@ export async function acceptAll(page: Page) {
   const implied = page.getByRole("button", { name: /Accept all implied/ });
   if (await implied.isVisible()) {
     page.once("dialog", (d) => void d.accept());
-    await implied.click();
+    await Promise.all([
+      page.waitForResponse((response) =>
+        response.request().method() === "PATCH" &&
+        /\/api\/v1\/rewrites\/[^/]+$/.test(new URL(response.url()).pathname) &&
+        response.ok(),
+      ),
+      implied.click(),
+    ]);
   }
   await expect(page.getByRole("button", { name: "Download DOCX" })).toBeEnabled();
 }
