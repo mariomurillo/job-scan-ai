@@ -667,7 +667,8 @@ def main(argv: list[str] | None = None) -> int:
                 "status": "prereq_error",
                 "ref": "unverified",
                 "duration_s": 0.0,
-                "steps": [{"name": "remote-worktree", "status": "prereq_error", "excerpt": reason}],
+                "steps": [{"name": "remote-worktree", "status": "prereq_error",
+                           "duration_s": 0.0, "exit_code": 2, "excerpt": reason}],
             }
     else:
         rc, payload = run_local(pipeline, targets, args.fail_fast, args.warn_context, args.timeout)
