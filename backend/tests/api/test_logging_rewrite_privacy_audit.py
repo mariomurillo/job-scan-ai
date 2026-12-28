@@ -3,7 +3,8 @@
 import logging
 
 import pytest
-from fact_api_helpers import STMT, add, bullet, setup as setup_facts
+from fact_api_helpers import STMT, add, bullet
+from fact_api_helpers import setup as setup_facts
 from fastapi.testclient import TestClient
 from rewrite_api_helpers import P
 from test_rewrite_location_api import setup as setup_location
