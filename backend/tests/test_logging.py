@@ -168,3 +168,45 @@ def test_http_4xx_summary_is_utc_and_excludes_sensitive_request_data(
     assert rendered[19:24] == "+0000"
     captured = "\n".join(r.getMessage() for r in caplog.records)
     assert secret not in captured
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+def test_successful_provider_logs_do_not_contain_request_or_response_data(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, level: int
+) -> None:
+    from app.llm.openai import OpenAIExtractor
+    from app.llm.registry import PROVIDERS
+
+    markers = (
+        "PRIVATE_CV_MARKER",
+        "PRIVATE_JOB_MARKER",
+        "PRIVATE_FACT_MARKER",
+        "PRIVATE_LOCATION_MARKER",
+        "PRIVATE_FILENAME_MARKER",
+        "PRIVATE_QUERY_MARKER",
+        "PRIVATE_URL_MARKER",
+        "PRIVATE_KEY_MARKER",
+        "PRIVATE_RESPONSE_MARKER",
+    )
+    adapter = OpenAIExtractor(PROVIDERS["openai"], "PRIVATE_MODEL_MARKER", None, markers[7])
+
+    def fake_post(url, headers, payload, timeout, *, provider):
+        return {
+            "choices": [
+                {
+                    "finish_reason": markers[8],
+                    "message": {"content": '{"skills": []}'},
+                }
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+            "diagnostic": markers[8],
+        }
+
+    monkeypatch.setattr("app.llm._common.http.post_json", fake_post)
+    with caplog.at_level(level, logger="resumatch.llm.usage"):
+        assert adapter.extract(" ".join(markers)) == []
+    text = "\n".join(record.getMessage() for record in caplog.records)
+    assert "event=llm_usage" in text
+    assert all(marker not in text for marker in (*markers, "PRIVATE_MODEL_MARKER"))
+    if level == logging.DEBUG:
+        assert "finish_reason=unknown" in text
