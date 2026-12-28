@@ -148,4 +148,4 @@ Fuente de verdad sincronizada con `backend/app/schemas/{common,document,job,matc
 - El backend registra eventos operativos locales; el nivel predeterminado es INFO y se configura mediante `RESUMATCH_LOG_LEVEL`. Consultar el [runbook de diagnóstico](../../runbooks/llm-debug.md).
 - Las solicitudes reciben un identificador efímero de correlación en `X-Request-ID`. Los logs de acceso utilizan plantillas de ruta y no incluyen parámetros de ruta ni query.
 - No registrar contenido de CV o vacantes, prompts, respuestas de IA, hechos, ubicaciones, credenciales, cuerpos ni URLs completas. DEBUG mantiene estas restricciones. El filtro de redacción es una defensa adicional, no un sustituto de limitar los datos registrados.
-- Los eventos no deben alterar el consentimiento, el fallback determinista ni la validación fail-closed. Los detalles aún pendientes están en la [spec de seguimiento](../../specs/logging-privacy-audit-spec.md).
+- Los eventos no deben alterar el consentimiento, el fallback determinista ni la validación fail-closed. Los detalles aún pendientes están en la [spec de seguimiento](../../specs/logging-privacy-audit-remaining-spec.md).

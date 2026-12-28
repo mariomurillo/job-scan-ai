@@ -13,7 +13,7 @@ requires_docker_smoke: false
 
 # Spec de seguimiento: logging y observabilidad
 
-**Estado:** finalizada y archivada por decisión del usuario (2026-12-27). Origen: [spec de logging finalizada y archivada](logging-observability-spec.md). Pendientes de auditoría trasladados a la [nueva spec de seguimiento](../../specs/logging-privacy-audit-spec.md). El usuario dio por finalizada esa entrega y solicitó registrar por separado lo que falta; el cierre no afirma que cada criterio anterior se haya cumplido.
+**Estado:** finalizada y archivada por decisión del usuario (2026-12-27). Origen: [spec de logging finalizada y archivada](logging-observability-spec.md). Pendientes de auditoría trasladados a la [nueva spec de seguimiento](../../specs/logging-privacy-audit-remaining-spec.md). El usuario dio por finalizada esa entrega y solicitó registrar por separado lo que falta; el cierre no afirma que cada criterio anterior se haya cumplido.
 
 ## Contexto y alcance
 

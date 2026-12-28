@@ -1,5 +1,7 @@
 ---
-status: proposed
+status: archived
+archived_at: 2026-12-28
+replaced_by: .agents/specs/logging-privacy-audit-remaining-spec.md
 created: 2026-12-27
 scope: backend
 ci_pipelines:
@@ -12,7 +14,7 @@ requires_docker_smoke: false
 
 # Spec: auditoría de privacidad y cobertura de logging
 
-Estado: propuesta. Continúa los puntos aún no verificados de la [spec de seguimiento archivada](../history/specs/logging-observability-follow-up-spec.md); el usuario aprobó cerrar esa entrega sin afirmar que la auditoría integral esté completa.
+Estado: archivada por decisión del usuario. Los criterios no cubiertos continúan en la [spec de seguimiento](../../specs/logging-privacy-audit-remaining-spec.md); este cierre no implica auditoría integral completada. Continúa los puntos aún no verificados de la [spec de seguimiento archivada](logging-observability-follow-up-spec.md); el usuario aprobó cerrar esa entrega sin afirmar que la auditoría integral esté completa.
 
 ## Objetivo y alcance
 
@@ -41,3 +43,7 @@ Confirmar que el logging de backend y flujos de IA aplica de manera uniforme el 
 | Retención en host y refresco local cuando aplique | N/A | Inspección del runbook y skill de Docker | `manual_only` |
 
 Usar `ci-pipeline-verification` con GitHub Actions; registrar SHA, modo, fecha y resumen de jobs sin logs crudos.
+
+## Resultado de esta entrega
+
+Se añadieron eventos para el fallback de categorización inválida, pruebas de privacidad en rutas seleccionadas y aclaraciones del runbook. GitHub Actions remoto aprobó Backend, Docs & Context Index, Docker Smoke, ambos E2E y CI Gate en el SHA `fc1b593`, [ejecución 52272415687](https://github.com/mariomurillo/job-scan-ai/actions/runs/52272415687), 2026-12-28 UTC. La matriz incompleta y sus verificaciones continúan en la spec de seguimiento.
