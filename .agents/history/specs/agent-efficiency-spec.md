@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: archived
+archived_at: 2026-12-27
 created: 2026-12-27
 scope: docs
 ci_pipelines:
@@ -46,3 +47,7 @@ La implementación se valida con `ci-pipeline-verification` en GitHub Actions; r
 ## Fuera de alcance
 
 Modificar la cuota o sus mecanismos, garantizar una reducción porcentual de consumo, cambiar la protección de ramas, imponer un modelo sin petición del usuario, enviar telemetría o registrar datos privados. No implementar las mejoras como parte de la creación de esta spec.
+
+## Evidencia de cierre
+
+Implementación fusionada en PR #4 (`7b7951c`); GitHub Actions `docs` aprobó para `a1de2b8` (run 52207118980). Las reglas permanentes están en `.agents/skills/agent-efficiency/SKILL.md`. No se dispone de métricas atribuibles por fase, por lo que no se declara ahorro.
