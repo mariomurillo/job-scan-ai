@@ -1,6 +1,18 @@
+---
+status: proposed
+created: 2026-12-27
+scope: backend
+ci_pipelines:
+  - backend
+  - docs
+ci_test_targets:
+  - backend/tests/test_logging.py
+requires_docker_smoke: false
+---
+
 # Spec de seguimiento: logging y observabilidad
 
-Estado: propuesta, 2026-12-27. Origen: [spec de logging finalizada y archivada](../history/specs/logging-observability-spec.md). El usuario dio por finalizada esa entrega y solicitó registrar por separado lo que falta; el cierre no afirma que cada criterio anterior se haya cumplido.
+**Estado:** propuesta (2026-12-27). Origen: [spec de logging finalizada y archivada](../history/specs/logging-observability-spec.md). El usuario dio por finalizada esa entrega y solicitó registrar por separado lo que falta; el cierre no afirma que cada criterio anterior se haya cumplido.
 
 ## Contexto y alcance
 
@@ -14,14 +26,29 @@ Completar y verificar las partes aún abiertas sin cambiar el consentimiento, re
 2. **Diagnóstico IA**: revisar el límite HTTP común y todos los flujos de scan, rewrite, sugerencias, prueba de proveedor y catálogo. Completar, donde falte, clasificación segura de fallos, duración, estado y razón de fallback, así como `finish_reason` normalizado cuando esté disponible; asegurar que una sola capa registre cada fallo operativo. No registrar prompts, respuestas, excepciones libres, modelos personalizados ni URLs.
 3. **Privacidad integral**: auditar eventos existentes y emisiones de dependencias, access logs y errores. En INFO y DEBUG probar marcadores únicos para CV, vacantes, hechos, ubicación, nombre de archivo, búsqueda, URLs, credenciales, mensajes de excepciones y respuestas IA en éxito y fallos. La redacción por patrones no sustituye la lista permitida. Verificar que ningún contenido sensible ni ID persistente termine en logs.
 4. **Comprobaciones de comportamiento**: probar proveedor desactivado, consentimiento faltante, timeout, error HTTP, respuesta inválida, fallo de caché, éxito y fallback determinista; probar aislamiento concurrente de correlación, rutas parametrizadas, salud silenciosa, niveles inválidos, 5xx y ausencia de eventos duplicados. Confirmar que rewrite sigue fail-closed y no cambia el contrato de la API.
-5. **Cobertura y operación**: ejecutar las suites pertinentes de logging, seguridad, scan, LLM, rewrite y API y el lint aplicable; documentar resultados y cualquier límite de terceros. Revisar el runbook contra los eventos realmente emitidos y documentar cómo se gestiona retención en Docker. Evaluar frontend solo si existe una necesidad de diagnóstico no cubierta por backend; no incorporar telemetría.
+5. **Runbook y operación**: revisar el runbook contra los eventos realmente emitidos y documentar cómo se gestiona la retención de logs en Docker en el host. Evaluar frontend solo si existe una necesidad de diagnóstico no cubierta por backend; no incorporar telemetría. Delegar toda la verificación automatizada de suites y lint a `ci-pipeline-verification`.
 
-## Criterios de aceptación
+## Criterios de aceptación y verificación
+
+### Criterios de aceptación conductuales
 
 - Los eventos instrumentados cumplen el esquema y niveles definidos; no muestran contenido sensible ni IDs persistentes en pruebas a INFO y DEBUG.
 - Los fallos de IA y sus fallbacks son identificables y categorizados de forma segura; scan y rewrite conservan sus resultados y garantías existentes.
-- Las pruebas anteriores, concurrencia y pruebas pertinentes del backend pasan; se registra cualquier limitación real de herramientas o terceros sin presentar trabajo no verificado como terminado.
-- El runbook refleja la implementación y el despliegue local se verifica tras cambios de runtime.
+- Las pruebas de logging, privacidad, concurrencia y regresión del backend pasan en CI sin presentar trabajo no verificado como terminado.
+- El runbook refleja la implementación real y documenta el manejo de retención en host.
+
+### Contrato de verificación automatizada
+
+Delegar la ejecución al skill `ci-pipeline-verification` (`python3 scripts/verify_ci.py --from-spec .agents/specs/logging-observability-follow-up-spec.md --mode auto`) en lugar de lanzar suites o loops Docker manualmente:
+
+| Criterio | Pipeline | Job / Objetivo | Tipo |
+| --- | --- | --- | --- |
+| Esquema, privacidad INFO/DEBUG, concurrencia y fallos IA | `backend` | `CI/Backend` (`backend/tests/test_logging.py` + suite completa y cobertura) | `automated` |
+| Consistencia de runbook, specs e índice de contexto | `docs` | `CI/Docs & Context Index` (`build_context_index.py --check`) | `automated` |
+| Salud de contenedores y stdout en Docker (si cambian runtime/Docker) | `docker-smoke` | `CI/Docker Smoke` (`scripts/verify-stack.sh --isolated`) | `automated` |
+| Retención de logs de Docker gestionada en el host / refresco stack local vivo | N/A | Revisión de runbook + `docker-rebuild-after-changes` (`scripts/verify-stack.sh --rebuild`) si aplica | `manual_only` |
+
+**Formato de evidencia esperado al implementar:** registrar `ref` (SHA / CI `run_id` / URL), `mode` (`remote`/`local`), fecha y resumen compacto de pasos; no adjuntar logs crudos.
 
 ## Fuera de alcance
 

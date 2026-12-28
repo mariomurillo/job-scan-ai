@@ -10,6 +10,7 @@ Documentos históricos ya implementados o de referencia. No constituyen contrato
 
 | Archivo | Tipo | Fecha | Resumen |
 | :--- | :--- | :--- | :--- |
+| [specs/ci-pipeline-performance-spec.md](specs/ci-pipeline-performance-spec.md) | spec | 2026-12-27 | Optimización de tiempos CI en GitHub Actions (P0+P1 implementados: `uv`, `sysmon`, `ci_pr`, capas Dockerfile y sharding E2E 2x; P2 opcional diferido). |
 | [specs/ci-cd-verification-pipeline-spec.md](specs/ci-cd-verification-pipeline-spec.md) | spec | 2026-12-27 | Runner determinista CI/CD (`verify_ci.py`), smoke Docker aislado (`verify-stack.sh`) y skill `ci-pipeline-verification`. |
 | [specs/logging-observability-spec.md](specs/logging-observability-spec.md) | spec | 2026-12-27 | Logging de backend y flujos IA; pendientes trasladados a una spec de seguimiento activa. |
 | [specs/ats-resume-tailoring-overhaul-spec.md](specs/ats-resume-tailoring-overhaul-spec.md) | spec | 2026-12-27 | Especificación de la renovación de adaptación ATS de CV. |

@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: archived
 created: 2026-12-27
+archived_at: 2026-12-27
 scope: fullstack
 ci_pipelines:
   - docs
@@ -8,20 +9,17 @@ ci_pipelines:
   - frontend
   - docker-smoke
   - e2e
-ci_test_targets:
-  - .github/workflows/ci.yml
-  - backend/Dockerfile
-  - backend/tests/conftest.py
+ci_test_targets: []
 requires_docker_smoke: true
 ---
 
 # Especificación: Optimización de tiempos del pipeline CI en GitHub Actions
 
-**Estado:** propuesta (2026-12-27).
+**Estado:** archivada (2026-12-27). Fases **P0 + P1 implementadas y verificadas** en PR #1 (`ref=0df973a`, run `52176977323` — 8/8 PASS en 3m17s: `Docker Smoke` 33 s, `Frontend` 47 s, `E2E` 1m57s/1m20s, `Backend` 2m36s). Fase P2 (`pytest-split` 3x) queda como mejora opcional futura no requerida actualmente.
 
 ## 1. Problema y línea base observada
 
-Tras habilitar [ci.yml](../../.github/workflows/ci.yml) en el PR #1 (con `dorny/paths-filter`, `pytest -n auto` y Buildx `type=gha`), los tiempos medidos en `ubuntu-latest` son:
+Tras habilitar [ci.yml](../../../.github/workflows/ci.yml) en el PR #1 (con `dorny/paths-filter`, `pytest -n auto` y Buildx `type=gha`), los tiempos medidos en `ubuntu-latest` son:
 
 | Job | Tiempo base actual | Cuello de botella principal | Meta propuesta |
 | --- | --- | --- | --- |
@@ -41,7 +39,7 @@ Tras habilitar [ci.yml](../../.github/workflows/ci.yml) en el PR #1 (con `dorny/
 - **Merges a `main` siempre completos:** `push` a `main` sigue ejecutando todos los jobs y la batería completa de pruebas (incluyendo `max_examples` completo de Hypothesis y cobertura).
 - **Sin debilitar garantías de calidad:** no se eliminan tests ni se bajan umbrales de `scripts/check_backend_coverage.py` ni de Vitest (`lines: 75`).
 - **Offline-first local intacto:** las optimizaciones de CI (`uv`, sharding, `COVERAGE_CORE=sysmon`, perfil Hypothesis) no rompen `make test`, `make e2e` ni la ejecución local con `backend/.venv`.
-- **Compatibilidad con [ci-cd-verification-pipeline-spec.md](../history/specs/ci-cd-verification-pipeline-spec.md):** esta especificación complementa el flujo de verificación CI/CD optimizando la duración de los jobs en `.github/workflows/ci.yml`.
+- **Compatibilidad con [ci-cd-verification-pipeline-spec.md](ci-cd-verification-pipeline-spec.md):** esta especificación complementa el flujo de verificación CI/CD optimizando la duración de los jobs en `.github/workflows/ci.yml`.
 
 ---
 
