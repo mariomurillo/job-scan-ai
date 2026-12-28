@@ -224,13 +224,17 @@ def _call_extractor(
         return record, [f"llm:{extractor.name}"]
     except ProviderError as exc:
         code = exc.code if exc.code in MESSAGES else "provider_error"
+        http_status = getattr(exc, "http_status", None)
+        provider_code = getattr(exc, "provider_code", None)
         logger.warning(
             "event=scan_llm operation=scan stage=extract outcome=failed provider=%s locality=%s "
-            "duration_ms=%d error=%s fallback=deterministic",
+            "duration_ms=%d error=%s http_status=%s provider_code=%s fallback=deterministic",
             provider,
             locality,
             int((time.perf_counter() - started) * 1000),
             code,
+            http_status if http_status is not None else "none",
+            provider_code or "none",
         )
         return None, ["llm_unavailable"]
     except Exception:

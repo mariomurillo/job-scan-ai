@@ -210,3 +210,33 @@ def test_successful_provider_logs_do_not_contain_request_or_response_data(
     assert all(marker not in text for marker in (*markers, "PRIVATE_MODEL_MARKER"))
     if level == logging.DEBUG:
         assert "finish_reason=unknown" in text
+
+
+def test_http_error_logs_safe_status_and_allowlisted_provider_code_only(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.llm import http as llm_http
+    from app.llm.openai import OpenAIExtractor
+    from app.llm.registry import PROVIDERS
+    from app.services.scan_service import _call_extractor
+
+    adapter = OpenAIExtractor(PROVIDERS["openai"], "gpt-6-luna", None, "sk-test-secret-1234567890")
+
+    def fake_open(req, timeout_s, max_bytes=llm_http.MAX_RESPONSE_BYTES):
+        body = (
+            b'{"error":{"message":"PRIVATE_ERROR_BODY","code":"unsupported_value",'
+            b'"type":"invalid_request_error"}}'
+        )
+        return 400, body
+
+    monkeypatch.setattr(llm_http, "_open", fake_open)
+    with caplog.at_level(logging.DEBUG):
+        record, warnings = _call_extractor(adapter, "gpt-6-luna", True, "Need Python")
+    assert record is None and warnings == ["llm_unavailable"]
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "error=bad_request" in text
+    assert "http_status=400" in text
+    assert "provider_code=unsupported_value" in text
+    assert "PRIVATE_ERROR_BODY" not in text
+    assert "gpt-6-luna" not in text
+

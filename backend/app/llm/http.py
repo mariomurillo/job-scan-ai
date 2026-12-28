@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from app.llm.errors import ProviderError, code_for_status
+from app.llm.errors import SAFE_PROVIDER_CODES, ProviderError, code_for_status
 
 MAX_RESPONSE_BYTES = 1_000_000
 RETRY_DELAY_S = 0.5
@@ -39,8 +39,29 @@ def _open(
         with opener.open(req, timeout=timeout_s) as resp:
             return resp.status, resp.read(max_bytes + 1)
     except urllib.error.HTTPError as exc:
+        body = exc.read(4096)
         exc.close()
-        return exc.code, b""
+        return exc.code, body
+
+
+def _safe_provider_code(body: bytes) -> str | None:
+    """Return an allowlisted structured provider error code, or None."""
+    if not body:
+        return None
+    try:
+        data = json.loads(body)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    err = data.get("error")
+    if not isinstance(err, dict):
+        return None
+    for key in ("code", "type"):
+        value = err.get(key)
+        if isinstance(value, str) and value in SAFE_PROVIDER_CODES:
+            return value
+    return None
 
 
 def _attempt(
@@ -64,7 +85,11 @@ def _attempt(
     if 300 <= status < 400:
         raise ProviderError("invalid_response")
     if status >= 400:
-        raise ProviderError(code_for_status(status))
+        raise ProviderError(
+            code_for_status(status),
+            http_status=status,
+            provider_code=_safe_provider_code(body),
+        )
     if len(body) > max_bytes:
         raise ProviderError("invalid_response")
     try:

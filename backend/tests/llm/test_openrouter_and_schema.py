@@ -106,6 +106,12 @@ def test_chat_body_object_mode_ignores_schema_title() -> None:
     assert body["response_format"] == {"type": "json_object"}
 
 
+def test_openai_gpt6_luna_omits_temperature_and_sets_reasoning_effort() -> None:
+    body = OpenAIExtractor(PROVIDERS["openai"], "gpt-6-luna", None, SECRET)._request("p")[2]
+    assert "temperature" not in body
+    assert body["reasoning_effort"] == "low"
+
+
 # --- Markdown JSON fence stripping ---
 
 

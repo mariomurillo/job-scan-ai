@@ -27,7 +27,7 @@ _JSON_FENCE_RE = re.compile(
     r"^\s*```(?:json)?(?:\s+|(?=[{\[]))(.*?)\s*```\s*$",
     re.IGNORECASE | re.DOTALL,
 )
-_REASONING_MARKERS = ("o1", "o3", "o4", "gpt-5", "r1", "thinking", "reasoner", "qwq")
+_REASONING_MARKERS = ("o1", "o3", "o4", "gpt-5", "gpt-6", "r1", "thinking", "reasoner", "qwq")
 
 
 def is_reasoning_model(model: str) -> bool:
@@ -300,14 +300,19 @@ class BaseAdapter:
             data = http.post_json(url, headers, body, budget, provider=self.name)
         except ProviderError as exc:
             code = exc.code if exc.code in MESSAGES else "provider_error"
+            http_status = getattr(exc, "http_status", None)
+            provider_code = getattr(exc, "provider_code", None)
             usage_logger.debug(
                 "event=llm_request stage=http operation=%s provider=%s outcome=failed "
-                "duration_ms=%d locality=%s error=%s fallback=caller",
+                "duration_ms=%d locality=%s error=%s fallback=caller "
+                "http_status=%s provider_code=%s",
                 operation,
                 provider,
                 int((time.perf_counter() - started) * 1000),
                 locality,
                 code,
+                http_status if http_status is not None else "none",
+                provider_code or "none",
             )
             raise
         except Exception:
