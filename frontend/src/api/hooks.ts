@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, request } from "./client";
 import { createResumeText, deleteResume, listResumes, uploadResumeFile } from "./resumes";
 import { createScan, deleteScan, getScan, listScans, patchScan } from "./scans";
-import { getLlmProviders, getLlmSettings, putLlmSettings, testLlm } from "./settings";
-import type { LlmSettings, Meta, ScanListParams, ScanPatch } from "./types";
+import { getLlmProviders, getLlmSettings, getProviderModels, putLlmSettings, testLlm } from "./settings";
+import type { LlmSettings, Meta, ProviderModels, ScanListParams, ScanPatch } from "./types";
 
 export const STALE_TIME = 30_000;
 
@@ -112,6 +112,7 @@ export function useSaveLlmSettings() {
     onSuccess: (res: LlmSettings) => {
       qc.setQueryData(["llm-settings"], res);
       void qc.invalidateQueries({ queryKey: ["meta"] });
+      void qc.invalidateQueries({ queryKey: ["rewrite-eligibility"] });
     },
   });
 }
@@ -122,5 +123,25 @@ export function useTestLlm() {
     mutationFn: testLlm,
     retry: false,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["meta"] }),
+  });
+}
+
+export function useProviderModels(provider: string) {
+  return useQuery({
+    queryKey: ["llm-provider-models", provider],
+    queryFn: () => getProviderModels(provider, false),
+    enabled: !!provider && provider !== "none",
+    staleTime: STALE_TIME,
+  });
+}
+
+export function useRefreshProviderModels() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (provider: string) => getProviderModels(provider, true),
+    retry: false,
+    onSuccess: (res: ProviderModels) => {
+      qc.setQueryData(["llm-provider-models", res.provider], res);
+    },
   });
 }

@@ -45,26 +45,48 @@ export const handlers = [
   ),
   http.get(`${B}/resumes`, () => HttpResponse.json({ items: resumes })),
   http.post(`${B}/resumes`, async ({ request }) => {
-    const form = await request.formData();
-    const file = form.get("file");
-    const text = form.get("text");
+    const clone = request.clone();
+    let fileName: string | null = null;
+    let text: string | null = null;
+    let pastedName = "Pasted resume";
+    try {
+      const form = await request.formData();
+      const file = form.get("file");
+      const rawText = form.get("text");
+      if (file !== null && typeof file !== "string") {
+        fileName = file.name;
+      } else if (typeof rawText === "string") {
+        text = rawText;
+        pastedName = (form.get("name") as string) || "Pasted resume";
+      }
+    } catch {
+      // Fallback for jsdom File + Node 20+ Undici multipartFormDataParser mismatch.
+      const raw = await clone.text();
+      const fm = /name="file";\s*filename="([^"]+)"/.exec(raw);
+      if (fm) {
+        fileName = fm[1]!;
+      } else {
+        const tm = /name="text"\r?\n\r?\n([\s\S]*?)\r?\n--/.exec(raw);
+        if (tm) text = tm[1]!;
+      }
+    }
     let r: ResumeOut;
-    if (file !== null && typeof file !== "string") {
+    if (fileName !== null) {
       r = {
         id: `res-${resumes.length + 1}`,
         created_at: new Date().toISOString(),
-        name: file.name,
-        source_type: file.name.toLowerCase().endsWith(".docx") ? "docx" : "pdf",
+        name: fileName,
+        source_type: fileName.toLowerCase().endsWith(".docx") ? "docx" : "pdf",
         word_count: 600,
         page_count: 2,
         warnings: [],
       };
-    } else if (typeof text === "string") {
+    } else if (text !== null) {
       if (text.length < 200) return err(422, "empty_document", "Resume text is too short.", "resume_text");
       r = {
         id: `res-${resumes.length + 1}`,
         created_at: new Date().toISOString(),
-        name: (form.get("name") as string) || "Pasted resume",
+        name: pastedName,
         source_type: "text",
         word_count: text.split(/\s+/).filter(Boolean).length,
         page_count: null,

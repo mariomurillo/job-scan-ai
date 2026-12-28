@@ -130,7 +130,7 @@ def validate_fact(
                    details={"current": limit, "hard_max": HARD_MAX_FACTS})  # fmt: skip
     n = 1 + max((int(f.id[1:]) for f in existing), default=0)
     return UserFact(
-        **inp.model_dump(include=set(UserFactIn.model_fields) - {"statement"}),
+        **inp.model_dump(include=set(UserFactIn.model_fields) - {"statement", "expected_revision"}),
         statement=st or None,
         id=f"u{n}", created_at=now, has_number=bool(re.search(r"\d", st)), display=skill.display,
         entry_fps=[fp for e in inp.entry_ids if (fp := entry_fingerprint(model, e))],

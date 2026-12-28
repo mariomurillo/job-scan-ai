@@ -7,6 +7,7 @@ from app.nlp.taxonomy import load_taxonomy
 from app.parsing import parse_resume
 from app.rewrite import build_resume_model
 from app.rewrite.engine import generate_draft
+from app.rewrite.recency import chronological_entry_ids
 from app.rewrite.user_facts import validate_fact
 from app.rewrite_api_schemas import RewritePatch
 from app.schemas import UserFactIn
@@ -23,7 +24,7 @@ def test_only_the_confirmed_fact_exceeds_the_source(case) -> None:  # type: igno
     other = sorted(gaps - {"terraform"} - {"job_title"})[0]
     assert "terraform" in gaps
     disp = load_taxonomy().skills[other].display
-    entry = model.experience[0].id
+    entry = chronological_entry_ids(model)[0]
     ins = [
         UserFactIn(canonical="terraform", target="bullet", entry_ids=[entry],
                    statement=STMT, attested=True),

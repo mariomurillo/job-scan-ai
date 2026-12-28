@@ -93,8 +93,8 @@ def test_scan_and_consented_rewrite_send_no_identity(case, tmp_path, monkeypatch
     r = c.post(f"{P}/scans/{sid}/rewrite", json={"use_llm": True})
     assert r.status_code == 201, r.text
     sent = cap.rewrite_calls()
-    assert len(sent) == 1
-    for body in [*sent, *cap.bodies]:
+    assert sent
+    for body in cap.bodies:
         low = body.lower()
         for s in [*secrets_of(case), rid, sid, "cv.docx", "cv.pdf"]:
             if case.filename is None and s.startswith("cv."):
@@ -106,7 +106,7 @@ FACT_CASES = [OK[0], OK[2]]
 
 
 @pytest.mark.parametrize("case", FACT_CASES, ids=[c.id for c in FACT_CASES])
-def test_user_fact_statement_never_sent(case, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_only_redacted_user_fact_wording_is_sent(case, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     cap = Cap(monkeypatch)
     c = client(tmp_path, resume_consent=True)
     _, sid = upload(c, case)
@@ -115,14 +115,24 @@ def test_user_fact_statement_never_sent(case, tmp_path, monkeypatch) -> None:  #
     if "terraform" not in gaps:
         pytest.skip("terraform is not a gap here")
     entry = next(i["entry_id"] for i in rw["items"] if i["entry_id"])
+    doc = parse_resume(case.data, case.filename, case.text)
+    model = build_resume_model(doc)
+    company_id = next(e.company for e in model.experience if e.id == entry)
+    assert company_id is not None
+    company = model.spans[company_id].text
+    statement = STMT.rstrip(".") + f" at {company}."
     f = c.post(f"{P}/rewrites/{rw['id']}/facts", json={
         "canonical": "terraform", "target": "bullet", "entry_ids": [entry],
-        "statement": STMT, "attested": True})  # fmt: skip
+        "statement": statement, "attested": True})  # fmt: skip
     assert f.status_code == 201, f.text
     cap.bodies.clear()
     r = c.post(f"{P}/scans/{sid}/rewrite", json={"use_llm": True, "copy_facts_from": rw["id"]})
     assert r.status_code == 201
-    assert not any("Provisioned cloud" in b for b in cap.bodies)
+    sent = cap.rewrite_calls()
+    assert any(re.search(re.escape(STMT[:-1]) + r" at \[COMPANY_\d+\]", body) for body in sent)
+    for body in sent:
+        assert all(s.lower() not in body.lower() for s in secrets_of(case))
+        assert all(field not in body for field in ("entry_ids", "entry_fps", "attested"))
 
 
 @pytest.mark.parametrize("mode", ["no_flag", "no_consent", "none_provider"])

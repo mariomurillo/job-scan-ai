@@ -11,6 +11,7 @@ from app.parsing import parse_resume
 from app.rewrite import build_resume_model
 from app.rewrite.export import export_draft
 from app.rewrite.export.pdf import pdf_available
+from app.rewrite.recency import chronological_entry_ids
 from app.rewrite_api_schemas import RewritePatch
 from app.services import rewrite_decisions as dec
 
@@ -21,8 +22,10 @@ PAIRS = [(c, f) for c in OK_CASES for f in FORMATS]
 def _reparse(fmt: str, data: bytes):  # type: ignore[no-untyped-def]
     if fmt in ("txt", "md"):
         text = data.decode("utf-8")
-        if fmt == "md":  # plain markup only: headings and bold, trailing double space
+        if fmt == "md":  # plain markup only: headings, bold/italic, escaped specials, double space
             text = re.sub(r"^#+ ", "", text.replace("**", ""), flags=re.M)
+            text = re.sub(r"\*([^*\n]+)\*", r"\1", text)
+            text = re.sub(r"\\([\\`*<>\[\]])", r"\1", text)
             text = re.sub(r" +$", "", text, flags=re.M)
         return parse_resume(None, None, text)
     return parse_resume(data, f"x.{fmt}", None)
@@ -35,12 +38,19 @@ def test_export_roundtrip(case, fmt: str) -> None:  # type: ignore[no-untyped-de
     data = export_draft(draft, model, fmt, "resume-tailored-x", "A4").data  # type: ignore[arg-type]
     out = _reparse(fmt, data)
     out_model = build_resume_model(out)
-    # same experience skeleton, nothing invented, contact intact
-    t = lambda m: [  # noqa: E731
-        tuple(" ".join(m.spans[s].text.split()) if s else None for s in (e.title, e.company))
-        for e in m.experience
-    ]
-    assert t(out_model) == t(model)
+
+    # same experience skeleton in reverse-chronological order, nothing invented, contact intact
+    def _t(m):  # type: ignore[no-untyped-def]
+        by_id = {e.id: e for e in m.experience}
+        return [
+            tuple(
+                " ".join(m.spans[s].text.split()) if s else None
+                for s in (by_id[eid].title, by_id[eid].company)
+            )
+            for eid in chronological_entry_ids(m)
+        ]
+
+    assert _t(out_model) == _t(model)
     bad = {k: v for k, v in invented(out.text, doc.text).items() if v}
     assert not bad, bad
     assert set(out.contact.emails) == set(doc.contact.emails)

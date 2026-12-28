@@ -6,6 +6,8 @@ from export_helpers import export_bytes, reparse, tokens, verified
 
 from app.checks import run_checks
 from app.parsing import parse_resume
+from app.rewrite.check_structure import CANONICAL_SECTION_ORDER
+from app.rewrite.export import export_draft
 from app.rewrite.export.pdf import pdf_available
 from app.rewrite.render import render_text
 
@@ -19,8 +21,12 @@ def test_layout_flags_and_sections(fmt: str) -> None:
     assert lay is not None
     assert (lay.column_count, lay.table_count, lay.image_count) == (1, 0, 0)
     assert not lay.has_text_boxes and not lay.contact_in_header_footer
-    src_kinds = [s.kind for s in parse_resume(None, None, RESUME).sections]
-    assert [s.kind for s in doc.sections] == src_kinds
+    src_kinds = {s.kind for s in parse_resume(None, None, RESUME).sections}
+    expected_kinds = [k for k in CANONICAL_SECTION_ORDER if k in src_kinds]
+    assert [s.kind for s in doc.sections] == expected_kinds
+    hop2_draft, hop2_model = verified(doc.text)
+    hop2_doc = reparse(fmt, export_draft(hop2_draft, hop2_model, fmt, "hop2").data)  # type: ignore[arg-type]
+    assert [s.kind for s in hop2_doc.sections] == expected_kinds
     assert doc.contact.emails and doc.contact.phones
 
 

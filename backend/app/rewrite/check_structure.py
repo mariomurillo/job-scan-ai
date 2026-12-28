@@ -1,7 +1,20 @@
-"""Structural checks of a whole draft (plan 16b2): entries, bullets, drops. All fatal."""
+"""Structural checks of a whole draft (plan 16b2 + Phase 2): entries, bullets, drops. All fatal."""
 
+from app.rewrite.recency import chronological_entry_ids
 from app.schemas import ResumeDraft, ResumeModel
 from app.schemas.rewrite import DraftItem, Violation
+
+CANONICAL_SECTION_ORDER: tuple[str, ...] = (
+    "contact",
+    "summary",
+    "skills",
+    "experience",
+    "projects",
+    "education",
+    "certifications",
+    "other",
+)
+SECTION_RANK: dict[str, int] = {k: idx for idx, k in enumerate(CANONICAL_SECTION_ORDER)}
 
 STRUCTURAL = frozenset(
     {
@@ -17,12 +30,14 @@ STRUCTURAL = frozenset(
     }
 )
 _HEADER_ROLES = {"entry_title": "title", "entry_company": "company", "entry_dates": "dates"}
-_ENTRY_ROLES = frozenset({*_HEADER_ROLES, "entry_location", "bullet"})
+_ENTRY_ROLES = frozenset({*_HEADER_ROLES, "entry_location", "entry_tech_stack", "bullet"})
 _PROTECTED_DROP = frozenset(
     {
         "entry_title",
         "entry_company",
         "entry_dates",
+        "entry_tech_stack",
+        "skill_group_label",
         "education_line",
         "cert_line",
         "name",
@@ -54,18 +69,32 @@ _ADDED = frozenset({"compose_summary", "surface", "user_fact", "user_contact"})
 
 
 def _section_order(draft: ResumeDraft, model: ResumeModel) -> list[Violation]:
-    """Sections keep the resume's order: source section indexes never go back."""
+    """Sections must follow canonical ATS rank order; distinct `other` sections stay monotonic."""
     lost = set(model.unassigned)
-    last, out = -1, []
+    last_rank = -1
+    last_other_idx = -1
+    out: list[Violation] = []
     for it in draft.items:
-        if it.op in _ADDED or (it.op == "imply" and it.role == "summary") or not it.sources:
+        if it.op == "drop" or it.op in _ADDED or (it.op == "imply" and it.role == "summary"):
             continue
-        sp = model.spans.get(it.sources[0])
-        if sp is None or sp.id in lost:
-            continue
-        if sp.section_index < last:
-            out.append(_v(it.id, "reordered_sections", f"section {sp.section_index} after {last}"))
-        last = max(last, sp.section_index)
+        rank = SECTION_RANK.get(it.section, len(CANONICAL_SECTION_ORDER))
+        if rank < last_rank:
+            out.append(
+                _v(it.id, "reordered_sections", f"section {it.section} after rank {last_rank}")
+            )
+        last_rank = max(last_rank, rank)
+        if it.section == "other" and it.sources:
+            sp = model.spans.get(it.sources[0])
+            if sp is not None and sp.id not in lost:
+                if sp.section_index < last_other_idx:
+                    out.append(
+                        _v(
+                            it.id,
+                            "reordered_sections",
+                            f"other section {sp.section_index} after {last_other_idx}",
+                        )
+                    )
+                last_other_idx = max(last_other_idx, sp.section_index)
     return out
 
 
@@ -73,7 +102,7 @@ def check_structure(
     draft: ResumeDraft, model: ResumeModel, *, complete: bool = False
 ) -> list[Violation]:
     out: list[Violation] = _section_order(draft, model)
-    known = [e.id for e in model.experience]
+    known = chronological_entry_ids(model)
     seen: list[str] = []
     last: str | None = None
     for it in draft.items:

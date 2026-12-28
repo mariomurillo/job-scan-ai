@@ -68,7 +68,8 @@ SCEN = ["all", "loc", "drops", "density", "none"]
 def test_export_rescan_matches_estimates_and_items(which: str, fmt: str) -> None:
     doc, model, job, loc, res, d = _scenario(which)
     dens = density_of(d)
-    assert dens == ("compact" if which in ("all", "density") else "normal")
+    proposed = res.pages.density_change_id is not None
+    assert dens == ("compact" if proposed and which in ("all", "density") else "normal")
     data = export_draft(d, model, fmt, "x", "A4", dens).data  # type: ignore[arg-type]
     re_doc = (
         parse_resume(None, None, data.decode()) if fmt == "txt"

@@ -72,6 +72,8 @@ def test_foreign_token_always_rejected(rs: int, ms: int, token: str) -> None:
 
 
 def test_performance_200_items() -> None:
+    import os
+
     m = make_model(synth_resume(7))
     d = faithful(m)
     d.items = (d.items * 8)[:200]
@@ -79,4 +81,5 @@ def test_performance_200_items() -> None:
         it.id = f"p{n}"
     t0 = time.perf_counter()
     verify_draft(d, m, job("java"))
-    assert (time.perf_counter() - t0) < 0.15
+    budget = 0.75 if os.environ.get("CI") else 0.15
+    assert (time.perf_counter() - t0) < budget

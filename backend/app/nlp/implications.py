@@ -188,6 +188,6 @@ def get_implications() -> ImplicationGraph | None:
     """The shipped graph, or None (strict mode) when the file is invalid or missing."""
     try:
         return load_implications()
-    except ImplicationDataError as e:
-        logger.error("implications_disabled: %s", e)
+    except ImplicationDataError:
+        logger.error("event=implications_disabled operation=initialization outcome=failed")
         return None

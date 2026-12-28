@@ -4,7 +4,9 @@ import pytest
 from llm_helpers import FakeCompleter, edits, go, keep_bullet, setup
 
 from app.llm.errors import ProviderError
+from app.rewrite.check_facts import check_facts, source_view_from_text
 from app.rewrite.enforce import enforce_draft
+from app.rewrite.glue import GLUE_STEMS
 
 
 def _pick(res):  # type: ignore[no-untyped-def]
@@ -106,3 +108,17 @@ def test_rejecting_llm_change_reverts_to_source_text() -> None:
                     i.decision = "rejected"
     checked = enforce_draft(d, model, job, complete=True)
     assert not checked.failed and keep_bullet(res).id
+
+
+def test_summary_years_allowance_applies_only_to_the_years_claim() -> None:
+    src = source_view_from_text("Experience delivering projects, including 20 years of work.")
+    src.max_years = 5
+    grounded = "Experience delivering projects, including 5+ years of work."
+    assert check_facts("d1", grounded, src, extra_stems=GLUE_STEMS) == []
+
+    amplified = "Experience delivering 5+ projects, including 5+ years of work."
+    inflated = "Experience delivering projects, including 20 years of work."
+    for text in (amplified, inflated):
+        assert any(
+            v.code == "new_number" for v in check_facts("d1", text, src, extra_stems=GLUE_STEMS)
+        )

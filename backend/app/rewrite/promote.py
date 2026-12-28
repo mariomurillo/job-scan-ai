@@ -59,11 +59,34 @@ def _eval_zone(
     return Zone(idx, heading, start, end, tuple(good)), codes
 
 
+def _z1_end(doc: ParsedDocument, sec: Section, start: int) -> int:
+    """Stop a Z1 zone before any denied virtual sub-heading (e.g. 'Open Source Projects')."""
+    text = doc.text
+    lines: list[Line] = []
+    pos = start
+    while pos <= sec.end:
+        nl = text.find("\n", pos, sec.end)
+        stop = sec.end if nl < 0 else nl
+        lines.append((pos, stop))
+        if nl < 0:
+            break
+        pos = nl + 1
+    for i in range(1, len(lines)):
+        seg = text[lines[i][0] : lines[i][1]].strip()
+        if not seg:
+            continue
+        prev_blank = not text[lines[i - 1][0] : lines[i - 1][1]].strip()
+        if prev_blank and _virtual_heading(text, lines[i]) and heading_denied(seg):
+            return lines[i][0]
+    return sec.end
+
+
 def _z1(doc: ParsedDocument, idx: int, sec: Section) -> tuple[Zone | None, set[str]]:
     lines = list(_first_lines(doc.text, sec))
     if not lines:
         return None, set()
-    zone, codes = _eval_zone(doc, idx, None, lines[0][1], sec.end, True)
+    end = _z1_end(doc, sec, lines[0][1])
+    zone, codes = _eval_zone(doc, idx, None, lines[0][1], end, True)
     if heading_denied(sec.heading or ""):
         return None, codes - {SKIP_NO_BULLETS}  # R5: never promoted
     return zone, codes
@@ -129,13 +152,16 @@ def _find(doc: ParsedDocument) -> Promotions:
     zones: list[Zone] = []
     codes: set[str] = set()
     for idx, sec in enumerate(doc.sections):
-        if sec.kind == "other" and sec.heading and not _known(sec.heading):
+        z1_eligible = (
+            sec.kind == "other"
+            and sec.heading is not None
+            and (not _known(sec.heading) or not heading_denied(sec.heading))
+        )
+        if z1_eligible:
             z, c = _z1(doc, idx, sec)
             zones += [z] if z else []
             codes |= c
-        if sec.kind in _Z2_KINDS and not (
-            sec.kind == "other" and sec.heading and not _known(sec.heading)
-        ):
+        if sec.kind in _Z2_KINDS and not z1_eligible:
             zs, c = _z2(doc, idx, sec)
             zones += zs
             codes |= c

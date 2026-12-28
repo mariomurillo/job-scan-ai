@@ -12,7 +12,7 @@ from app.nlp.taxonomy import load_taxonomy
 from app.rewrite.check_structure import STRUCTURAL
 from app.rewrite.checker import GraphLoader, verify_draft
 from app.rewrite.config import DENSITY_CHANGE_ID
-from app.rewrite.explain import DENSITY_AFTER, DENSITY_BEFORE
+from app.rewrite.explain import DENSITY_AFTER, DENSITY_BEFORE, ORDER_AFTER, ORDER_BEFORE
 from app.rewrite.stuffing import term_counts
 from app.schemas import Gap, JobAnalysis, ResumeDraft, ResumeModel, UserFact, UserLocation
 from app.schemas.rewrite import DraftItem, Violation
@@ -103,7 +103,9 @@ def _format_changes(draft: ResumeDraft) -> list[Violation]:
         if ch.id == DENSITY_CHANGE_ID:
             ok = ch.before == DENSITY_BEFORE and ch.after == DENSITY_AFTER
         else:
-            ok = ch.before == "multi-column or table layout"
+            ok = ch.before == "multi-column or table layout" or (
+                ch.before == ORDER_BEFORE and ch.after == ORDER_AFTER
+            )
         if not ok:
             ch.decision = "rejected"
             out.append(Violation(code="bad_format_change", message=ch.id))

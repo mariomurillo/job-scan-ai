@@ -45,7 +45,7 @@ def check_stuffing(items: list[DraftItem], model: ResumeModel) -> list[Violation
             total.update(counts)
         src = term_counts("\n".join(model.spans[s].text for s in it.sources if s in model.spans))
         for c, n in counts.items():
-            if n > max(src.get(c, 0), 1) and it.role != "skill":
+            if n > max(src.get(c, 0), 1):
                 out.append(Violation(item_id=it.id, code="keyword_overuse", token=c))
         if it.role != "skill" and it.section != "skills":
             parts = [p for p in _SEP.split(it.text) if p.strip()]
@@ -66,7 +66,8 @@ def check_stuffing(items: list[DraftItem], model: ResumeModel) -> list[Violation
     seen: Counter[str] = Counter()
     for it in shown:
         if it.role == "skill":
-            seen.update(term_counts(it.text) or Counter({it.text.strip().lower(): 1}))
+            # One skill entry can contain both a full name and its acronym.
+            seen.update(set(term_counts(it.text)) or {it.text.strip().lower()})
     for k, n in seen.items():
         if n > 1:
             out.append(Violation(item_id=None, code="duplicate_skill", token=k))

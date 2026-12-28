@@ -14,9 +14,11 @@ import {
   getRewrite,
   listRewrites,
   patchRewrite,
+  previewUserFactContext,
   regenerateRewrite,
   saveBlob,
 } from "./rewrites";
+import type { FactContextPreviewIn } from "./rewrites";
 import type { ExportFormat, PatchBody, Rewrite, RewriteOptions, UserFactIn, UserLocationIn } from "./rewriteTypes";
 
 const noRetry4xx = (count: number, err: unknown) => !(err instanceof ApiError && err.status < 500) && count < 3;
@@ -131,6 +133,14 @@ export function useAddUserFact(rid: string) {
     mutationFn: (body: UserFactIn) => addUserFact(rid, body),
     retry: false,
     onSuccess: (rw) => qc.setQueryData(["rewrite", rid], rw),
+  });
+}
+
+/** Computes the redacted context that would be shared; this never saves a fact. */
+export function usePreviewUserFactContext(rid: string) {
+  return useMutation({
+    mutationFn: (body: FactContextPreviewIn) => previewUserFactContext(rid, body),
+    retry: false,
   });
 }
 

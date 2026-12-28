@@ -1,13 +1,52 @@
-"""Optional PDF export with reportlab (extra `pdf`); imported lazily (plan 16e2)."""
+"""Optional PDF export with reportlab (extra `pdf`); imported lazily (plan 16e2 / Phase 5)."""
 
 import io
+import re
+from typing import Any
 from xml.sax.saxutils import escape
 
 from app.errors import AppError
 from app.rewrite.export.layout import Block
 from app.rewrite.export.metrics import get_spec
 
-FONT, BOLD = "Helvetica", "Helvetica-Bold"
+FONT = "Helvetica"
+BOLD = "Helvetica-Bold"
+ITALIC = "Helvetica-Oblique"
+
+NAVY_HEX = "#1B365D"
+SLATE_HEX = "#2C5282"
+CHARCOAL_HEX = "#1F2937"
+MUTED_HEX = "#4B5563"
+
+_PDF_CHAR_MAP = str.maketrans(
+    {
+        "\u2014": " - ",  # em-dash
+        "\u2013": "-",  # en-dash
+        "\u2012": "-",  # figure dash
+        "\u2015": " - ",  # horizontal bar
+        "\u2212": "-",  # minus sign
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201a": "'",
+        "\u201b": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u201f": '"',
+        "\u2022": "-",
+        "\u00b7": ",",
+        "\u2026": "...",
+        "\u00a0": " ",
+    }
+)
+
+
+def _pdf_safe(text: str) -> str:
+    """Normalize typographic punctuation outside latin-1 before ReportLab encoding."""
+    if not text:
+        return ""
+    cleaned = re.sub(r"\s*\u00b7\s*", ", ", text)
+    return re.sub(r" {2,}", " ", cleaned.translate(_PDF_CHAR_MAP))
 
 
 def pdf_available() -> bool:
@@ -18,8 +57,29 @@ def pdf_available() -> bool:
     return True
 
 
+def _entry_header_markup(text: str, secondary: str, right: str, meta_pt: float) -> str:
+    left_parts: list[str] = []
+    if text:
+        left_parts.append(f"<b>{escape(text)}</b>")
+    if secondary:
+        if text:
+            left_parts.append(f' <font color="{MUTED_HEX}">-</font> ')
+        left_parts.append(f'<b><font color="{SLATE_HEX}">{escape(secondary)}</font></b>')
+    parts: list[str] = []
+    if left_parts:
+        parts.append("".join(left_parts))
+    if right:
+        meta = f'<font color="{MUTED_HEX}" size="{meta_pt:g}">{escape(right)}</font>'
+        if parts:
+            parts.append(f' <font color="{MUTED_HEX}">|</font> {meta}')
+        else:
+            parts.append(meta)
+    return "".join(parts)
+
+
 def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") -> bytes:
     try:
+        from reportlab.lib.colors import HexColor
         from reportlab.lib.pagesizes import A4, LETTER
         from reportlab.lib.styles import ParagraphStyle
         from reportlab.lib.units import mm
@@ -30,47 +90,119 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
             'PDF export needs the optional extra: pip install -e "backend[pdf]".',
             501,
         ) from exc
+
+    safe_blocks: list[tuple[Block, str, str, str]] = []
     for b in blocks:
-        try:
-            b.text.encode("latin-1")
-        except UnicodeEncodeError as exc:
-            raise AppError(
-                "pdf_charset_unsupported",
-                "This resume has characters PDF export cannot write. Use DOCX instead.",
-                422,
-            ) from exc
+        t, sec, right = _pdf_safe(b.text), _pdf_safe(b.secondary), _pdf_safe(b.right)
+        for field_val in (t, sec, right):
+            try:
+                field_val.encode("latin-1")
+            except UnicodeEncodeError as exc:
+                raise AppError(
+                    "pdf_charset_unsupported",
+                    "This resume has characters PDF export cannot write. Use DOCX instead.",
+                    422,
+                ) from exc
+        safe_blocks.append((b, t, sec, right))
 
     spec = get_spec("pdf", density)
     margin = spec.margin_mm * mm
 
-    def st(name: str, font: str, size: float, **kw: float) -> ParagraphStyle:
-        return ParagraphStyle(name, fontName=font, fontSize=size, leading=size * spec.leading, **kw)
+    def st(name: str, font: str, size: float, color_hex: str, **kw: Any) -> ParagraphStyle:
+        return ParagraphStyle(
+            name,
+            fontName=font,
+            fontSize=size,
+            leading=size * spec.leading,
+            textColor=HexColor(color_hex),
+            **kw,
+        )
 
     styles = {
-        "name": st("name", BOLD, spec.name_pt, spaceAfter=spec.space_after_pt),
+        "name": st("name", BOLD, spec.name_pt, NAVY_HEX, spaceAfter=spec.space_after_pt),
+        "headline": st("headline", BOLD, spec.body_pt, SLATE_HEX, spaceAfter=spec.para_after_pt),
+        "contact": st("contact", FONT, spec.meta_pt, MUTED_HEX, spaceAfter=spec.space_after_pt),
         "heading": st(
-            "heading", BOLD, spec.heading_pt, spaceBefore=spec.heading_before_pt,
+            "heading",
+            BOLD,
+            spec.heading_pt,
+            NAVY_HEX,
+            spaceBefore=spec.heading_before_pt,
             spaceAfter=spec.space_after_pt,
+            keepWithNext=True,
         ),
-        "title": st("title", BOLD, spec.body_pt, spaceAfter=spec.para_after_pt),
+        "entry_header": st(
+            "entry_header",
+            FONT,
+            spec.body_pt,
+            CHARCOAL_HEX,
+            spaceBefore=spec.entry_before_pt,
+            spaceAfter=spec.entry_after_pt,
+            keepWithNext=True,
+        ),
+        "title": st(
+            "title",
+            BOLD,
+            spec.body_pt,
+            CHARCOAL_HEX,
+            spaceAfter=spec.para_after_pt,
+            keepWithNext=True,
+        ),
         "bullet": st(
-            "bullet", FONT, spec.body_pt, leftIndent=spec.bullet_indent_pt,
+            "bullet",
+            FONT,
+            spec.body_pt,
+            CHARCOAL_HEX,
+            leftIndent=spec.bullet_indent_pt,
             spaceAfter=spec.bullet_after_pt,
         ),
-    }  # fmt: skip
-    base = st("base", FONT, spec.body_pt, spaceAfter=spec.para_after_pt)
+        "tech_stack": st(
+            "tech_stack",
+            ITALIC,
+            spec.meta_pt,
+            MUTED_HEX,
+            spaceBefore=spec.tech_before_pt,
+            spaceAfter=spec.tech_after_pt,
+        ),
+        "skill_group": st(
+            "skill_group",
+            FONT,
+            spec.body_pt,
+            CHARCOAL_HEX,
+            spaceAfter=spec.para_after_pt,
+        ),
+    }
+    base = st("base", FONT, spec.body_pt, CHARCOAL_HEX, spaceAfter=spec.para_after_pt)
     buf = io.BytesIO()
     pdf = SimpleDocTemplate(
-        buf, pagesize=A4 if page_size == "A4" else LETTER, leftMargin=margin,
-        rightMargin=margin, topMargin=margin, bottomMargin=margin, author="", title="",
-        subject="", creator="", producer="", invariant=1,
-    )  # fmt: skip
+        buf,
+        pagesize=A4 if page_size == "A4" else LETTER,
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=margin,
+        bottomMargin=margin,
+        author="",
+        title="",
+        subject="",
+        creator="",
+        producer="",
+        invariant=1,
+    )
     flow: list[object] = []
-    for b in blocks:
-        text = escape(b.text)
-        if b.kind == "bullet":
-            text = spec.bullet_prefix + text
-        flow.append(Paragraph(text, styles.get(b.kind, base)))
+    for b, t, sec, right in safe_blocks:
+        if b.kind == "entry_header":
+            markup = _entry_header_markup(t, sec, right, spec.meta_pt)
+        elif b.kind == "tech_stack":
+            markup = (
+                f"<b><i>{escape(t)}:</i></b> <i>{escape(sec)}</i>" if sec else f"<i>{escape(t)}</i>"
+            )
+        elif b.kind == "skill_group":
+            markup = f"<b>{escape(t)}:</b> {escape(sec)}" if sec else f"<b>{escape(t)}</b>"
+        elif b.kind == "bullet":
+            markup = spec.bullet_prefix + escape(t)
+        else:
+            markup = escape(t)
+        flow.append(Paragraph(markup, styles.get(b.kind, base)))
     if not flow:
         flow.append(Spacer(1, 1))
     pdf.build(flow)

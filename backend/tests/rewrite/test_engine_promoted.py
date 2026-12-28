@@ -53,13 +53,17 @@ def test_promoted_bullets_stay_in_entry_and_verified() -> None:
 def test_pure_job_zone_heading_becomes_experience() -> None:
     _, _, _, res = gen(cv(mixed=False))
     assert res.draft is not None
-    heads = [i for i in res.draft.items if i.role == "heading" and i.text == "Experience"]
-    assert len(heads) == 2
-    assert any(i.op == "normalize_heading" for i in heads)
+    exp_heads = [i for i in res.draft.items if i.role == "heading" and i.section == "experience"]
+    assert len(exp_heads) == 1
+    assert exp_heads[0].text == "Professional Experience"
+    assert exp_heads[0].op == "normalize_heading"
+    assert "Additional Information" not in [i.text for i in res.draft.items if i.role == "heading"]
+    ents = [i.entry_id for i in res.draft.items if i.entry_id]
+    assert ents.index("p1") < ents.index("e1")
 
 
 def test_mixed_zone_heading_untouched() -> None:
     _, _, _, res = gen(cv(mixed=True))
     assert res.draft is not None
     texts = [i.text for i in res.draft.items if i.role == "heading"]
-    assert "Additional Information" in texts and texts.count("Experience") == 1
+    assert "Additional Information" in texts and texts.count("Professional Experience") == 1

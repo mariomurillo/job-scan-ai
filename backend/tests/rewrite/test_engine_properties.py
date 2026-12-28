@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 from synth_resumes import synth_resume
 
 from app.rewrite.checker import verify_draft
+from app.rewrite.recency import chronological_entry_ids
 from app.rewrite.types import RewriteOptions
 
 JDS = [JD_JAVA, JD_NONE, JD_SHORT]
@@ -16,14 +17,24 @@ OPTS = [RewriteOptions(), RewriteOptions(surface_implied=False), RewriteOptions(
 
 TEMPLATE = {
     "summary",
+    "professional",
     "experience",
     "skills",
+    "technical",
     "education",
     "certifications",
+    "training",
+    "awards",
     "projects",
     "experienced",
     "with",
     "and",
+    "core",
+    "strengths",
+    "in",
+    "tech",
+    "stack",
+    "present",
     "additional",
     "information",
     "-",
@@ -61,9 +72,19 @@ def test_order_of_entries_and_sections_unchanged(seed: int, jd: str) -> None:
     assert res.draft is not None
     ent = [i.entry_id for i in res.draft.items if i.entry_id]
     firsts = [e for n, e in enumerate(ent) if n == 0 or ent[n - 1] != e]
-    assert firsts == [e.id for e in model.experience]
+    assert firsts == chronological_entry_ids(model)
     heads = [i.text for i in res.draft.items if i.role == "heading"]
-    order = ["Summary", "Experience", "Education", "Skills"]
+    order = [
+        "Professional Summary",
+        "Technical Skills",
+        "Skills",
+        "Professional Experience",
+        "Projects",
+        "Education",
+        "Certifications",
+        "Certifications, Training & Awards",
+        "Additional Information",
+    ]
     assert heads == [h for h in order if h in heads]
 
 

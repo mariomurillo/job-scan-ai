@@ -74,7 +74,8 @@ def test_statements_not_in_logs_or_errors(rw: TestClient, caplog) -> None:  # ty
     assert add(rw, out["id"], bullet(statement=ok)).status_code == 201
     rw.delete(f"{P}/rewrites/{out['id']}/facts/u1")
     logs = "\n".join(r.getMessage() for r in caplog.records)
-    assert "Provisioned" not in logs and "fact_id=u1" in logs
+    assert "Provisioned" not in logs and "fact_id=u1" not in logs
+    assert "event=fact_deleted" in logs
 
 
 def _src_with(rw: TestClient, facts: list[dict]) -> tuple[str, str, str]:  # type: ignore[type-arg]

@@ -96,6 +96,163 @@ describe("UserFactForm", () => {
     expect(within(dlg).getByRole("alert")).toHaveTextContent("at least 20");
   });
 
+  it.each(["ai", "template"] as const)("requires explicit insertion and confirmation for %s wording", async (source) => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))));
+    let body: Record<string, unknown> = {};
+    server.use(http.post(`${B}/rewrites/:rid/facts/suggest`, async ({ request }) => {
+      body = await request.json() as Record<string, unknown>;
+      return Response.json({ source, statement: "Demonstrated communication skills by explaining API changes to the team.", verified: true, draft_revision: "rev-1" });
+    }));
+    const dlg = await openForm("Knowledge sharing");
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    const context = within(dlg).getByLabelText("What did you do that shows this skill?");
+    await userEvent.type(context, "Explained API changes to the team");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    const use = await within(dlg).findByRole("button", { name: "Use suggestion" });
+    expect(within(dlg).getByText(source === "template"
+      ? "Review this wording based directly on your note"
+      : "Review the suggested wording")).toBeInTheDocument();
+    expect(body).toEqual({ canonical: "knowledge sharing", entry_id: "e1", context: "Explained API changes to the team" });
+    const field = within(dlg).getByLabelText(/What did you do with it/);
+    expect(field).toHaveValue("");
+    await userEvent.click(use);
+    expect(field).toHaveValue("Demonstrated communication skills by explaining API changes to the team.");
+    expect(within(dlg).getByLabelText(ATTEST)).not.toBeChecked();
+  });
+
+  it("previews selected experience context before sharing and carries its verified revision to save", async () => {
+    let suggestBody: Record<string, unknown> = {};
+    let saveBody: Record<string, unknown> = {};
+    server.use(
+      http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))),
+      http.post(`${B}/rewrites/:rid/facts/suggest/context-preview`, async ({ request }) => {
+        expect(await request.json()).toEqual({ canonical: "knowledge sharing", entry_id: "e1", context: "Explained API changes to the team", context_mode: "selected_experience" });
+        return Response.json({ entry_id: "e1", draft_revision: "rev-7", provider: "ollama", context_mode: "selected_experience", note: "Explained API changes to the team", selected_bullets: ["Coordinated API release"], preview_text: "Skill: Knowledge sharing\\nNote: Explained API changes to the team\\nExperience fragment: Coordinated API release", preview_token: "preview-7", requires_consent: false, consent_valid: true });
+      }),
+      http.post(`${B}/rewrites/:rid/facts/suggest`, async ({ request }) => {
+        suggestBody = await request.json() as Record<string, unknown>;
+        return Response.json({ source: "ai", statement: "Explained API changes to the team to coordinate the release.", verified: true, draft_revision: "rev-7" });
+      }),
+      http.post(`${B}/rewrites/:rid/facts`, async ({ request }) => {
+        saveBody = await request.json() as Record<string, unknown>;
+        return Response.json(sampleRewrite());
+      }),
+    );
+    const dlg = await openForm("Knowledge sharing");
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    await userEvent.type(within(dlg).getByLabelText("What did you do that shows this skill?"), "Explained API changes to the team");
+    await userEvent.click(within(dlg).getByLabelText("Include selected fragments from this experience"));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Preview what would be shared" }));
+    expect(await within(dlg).findByText("Redacted text for this request")).toBeInTheDocument();
+    expect(within(dlg).getByText(/Experience fragment: Coordinated API release/)).toBeInTheDocument();
+    expect(within(dlg).queryByRole("button", { name: "Use suggestion" })).toBeNull();
+    await userEvent.click(within(dlg).getByLabelText("I reviewed this preview and want to share it for this suggestion."));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    expect(await within(dlg).findByRole("button", { name: "Use suggestion" })).toBeInTheDocument();
+    expect(suggestBody).toEqual({ canonical: "knowledge sharing", entry_id: "e1", context: "Explained API changes to the team", context_mode: "selected_experience", draft_revision: "rev-7", preview_token: "preview-7", consent_to_share: true });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Use suggestion" }));
+    await userEvent.click(within(dlg).getByLabelText(ATTEST));
+    await userEvent.click(within(dlg).getByRole("button", { name: SUBMIT }));
+    await waitFor(() => expect(saveBody.expected_revision).toBe("rev-7"));
+  });
+
+  it("keeps a preview separate from edits made while a suggestion is pending", async () => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))));
+    let resolve!: (r: Response) => void;
+    server.use(http.post(`${B}/rewrites/:rid/facts/suggest`, () => new Promise<Response>((r) => { resolve = r; })));
+    const dlg = await openForm("Knowledge sharing");
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    await userEvent.type(within(dlg).getByLabelText("What did you do that shows this skill?"), "Explained API changes to the team");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    const field = within(dlg).getByLabelText(/What did you do with it/);
+    await userEvent.type(field, "My own wording stays here");
+    resolve(Response.json({ statement: "AI preview statement for knowledge sharing.", verified: true, draft_revision: "rev-1" }));
+    expect(await within(dlg).findByText("AI preview statement for knowledge sharing.")).toBeInTheDocument();
+    expect(field).toHaveValue("My own wording stays here");
+  });
+
+  it("discards a pending response when the selected experience changes and allows a new request", async () => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))));
+    const pending: Array<(r: Response) => void> = [];
+    let calls = 0;
+    server.use(http.post(`${B}/rewrites/:rid/facts/suggest`, () => {
+      calls += 1;
+      return new Promise<Response>((resolve) => pending.push(resolve));
+    }));
+    const dlg = await openForm("Knowledge sharing");
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    await userEvent.type(within(dlg).getByLabelText("What did you do that shows this skill?"), "Explained API changes to the team");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    await userEvent.click(within(dlg).getByLabelText(/Support Engineer/));
+    const generate = within(dlg).getByRole("button", { name: "Generate suggestion" });
+    expect(generate).toBeEnabled();
+    await userEvent.type(within(dlg).getByLabelText("What did you do that shows this skill?"), "Explained API changes to the support team");
+    await userEvent.click(generate);
+    await waitFor(() => expect(calls).toBe(2));
+    pending[0]!(Response.json({ statement: "Stale response from the first experience.", verified: true, draft_revision: "rev-1" }));
+    pending[1]!(Response.json({ statement: "New response from the second experience.", verified: true, draft_revision: "rev-2" }));
+    expect(await within(dlg).findByText("New response from the second experience.")).toBeInTheDocument();
+    expect(within(dlg).queryByText("Stale response from the first experience.")).toBeNull();
+    expect(within(dlg).getByLabelText("What did you do that shows this skill?")).toHaveValue("Explained API changes to the support team");
+  });
+
+  it.each([
+    [409, "llm_rewrite_unavailable", "Enable an AI provider"],
+    [422, "llm_suggestion_unsupported", "could not be verified against your note"],
+  ])("keeps manual entry usable for suggestion error %s (%s)", async (status, code, message) => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))));
+    let suggestions = 0;
+    let factWrites = 0;
+    server.use(
+      http.post(`${B}/rewrites/:rid/facts/suggest`, () => ((suggestions += 1), apiErr(status, code))),
+      http.post(`${B}/rewrites/:rid/facts`, () => ((factWrites += 1), apiErr(500, "unexpected"))),
+    );
+    const dlg = await openForm("Knowledge sharing");
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    expect(within(dlg).getByRole("alert")).toHaveTextContent("Add a short note");
+    expect(suggestions).toBe(0);
+    const statement = within(dlg).getByLabelText(/What did you do with it/);
+    await userEvent.type(statement, "I explained API changes to the team");
+    await userEvent.type(within(dlg).getByLabelText("What did you do that shows this skill?"), "I explained API changes");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    expect(await within(dlg).findByRole("alert")).toHaveTextContent(message);
+    expect(statement).toHaveValue("I explained API changes to the team");
+    expect(suggestions).toBe(1);
+    expect(factWrites).toBe(0);
+  });
+
+  it("shows the consent instruction while preserving the manual statement", async () => {
+    server.use(
+      http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))),
+      http.post(`${B}/rewrites/:rid/facts/suggest`, () => apiErr(409, "resume_consent_required")),
+    );
+    const dlg = await openForm("Knowledge sharing");
+    await userEvent.click(within(dlg).getByLabelText(/Data Analyst/));
+    await userEvent.type(within(dlg).getByLabelText(/What did you do with it/), "I explained API changes to the team");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    expect(within(dlg).getByLabelText("What did you do that shows this skill?")).toHaveValue("I explained API changes to the team");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    expect(await within(dlg).findByRole("alert")).toHaveTextContent("Allow sending this skill and your note");
+    expect(within(dlg).getByRole("link", { name: "AI settings" })).toHaveAttribute("href", "/settings");
+    expect(within(dlg).getByRole("link", { name: "AI settings" })).toHaveAttribute("target", "_blank");
+    expect(within(dlg).getByRole("link", { name: "AI settings" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(dlg).getByLabelText(/What did you do with it/)).toHaveValue("I explained API changes to the team");
+  });
+
+  it("only offers AI wording for a soft skill and disables generation until one experience is selected", async () => {
+    server.use(http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))));
+    const dlg = await openForm("Knowledge sharing");
+    expect(within(dlg).getByRole("button", { name: "Suggest wording with AI" })).toBeInTheDocument();
+    await userEvent.click(within(dlg).getByRole("button", { name: "Suggest wording with AI" }));
+    expect(within(dlg).getByRole("button", { name: "Generate suggestion" })).toBeDisabled();
+  });
+
   it("shows the alternative entry label and the job-not-listed notice", async () => {
     const dlg = await openForm();
     expect(within(dlg).getByLabelText(/MAR 2015 - JUL 2018 · "Technologies: Amazon Web Services…"/)).toBeInTheDocument();

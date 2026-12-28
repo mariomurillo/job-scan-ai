@@ -35,11 +35,17 @@ def test_baseline_has_no_violations() -> None:
 def test_moving_p1_before_e1_is_reordered_entries() -> None:
     _, model, job, res = base()
     d = res.draft
-    first = [i for i in d.items if i.role in ("name", "contact", "summary", "heading")][:4]
     e1 = [i for i in d.items if i.entry_id == "e1"]
     p1 = [i for i in d.items if i.entry_id == "p1"]
-    rest = [i for i in d.items if i not in first and i not in e1 and i not in p1]
-    d.items = [*first, *p1, *e1, *rest]  # document order is e1 ... p1
+    first_idx = min(d.items.index(p1[0]), d.items.index(e1[0]))
+    before = [i for i in d.items[:first_idx] if i not in e1 and i not in p1]
+    after = [i for i in d.items[first_idx:] if i not in e1 and i not in p1]
+    d.items = [
+        *before,
+        *e1,
+        *p1,
+        *after,
+    ]  # reverse-chronological order requires p1 (2022) before e1 (2018)
     assert "reordered_entries" in codes(d, model, job)
 
 

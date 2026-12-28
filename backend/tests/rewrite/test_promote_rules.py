@@ -18,13 +18,15 @@ HEADINGS = [
 ]
 
 
-@pytest.mark.parametrize("h", HEADINGS)
+@pytest.mark.parametrize("h", [*HEADINGS, "Additional Information"])
 def test_positive_z1(h: str) -> None:
     p = z1(h, JOB1)
-    assert len(p.zones) == 1 and p.skipped == ()
+    assert len(p.zones) == 1 and p.zones[0].heading is None and p.skipped == ()
 
 
-@pytest.mark.parametrize("h", [x.title() for x in HEADINGS if x != "OTHER"])
+@pytest.mark.parametrize(
+    "h", [x.title() for x in HEADINGS if x not in ("OTHER", "ADDITIONAL INFORMATION")]
+)
 @pytest.mark.parametrize(
     "after", ["Skills\nPython, Java\n", "Education\nB.S. Physics, Some College\n"]
 )

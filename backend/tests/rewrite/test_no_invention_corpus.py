@@ -6,8 +6,12 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from noinv_helpers import OK_CASES, invented, load, txt_of
 
+from app.nlp.stem import stem
 from app.parsing import parse_resume
 from app.rewrite import build_resume_model
+from app.rewrite.builder import format_date_range
+from app.rewrite.check_structure import CANONICAL_SECTION_ORDER
+from app.rewrite.recency import chronological_entry_ids
 from app.rewrite_api_schemas import RewritePatch
 from app.services import rewrite_decisions as dec
 
@@ -23,17 +27,17 @@ def _decide(draft, model, kind: str):  # type: ignore[no-untyped-def]
 
 
 def _trio(model):  # type: ignore[no-untyped-def]
+    by_id = {e.id: e for e in model.experience}
     f = lambda sid: " ".join(model.spans[sid].text.split()) if sid else None  # noqa: E731
-    return [(f(e.title), f(e.company), f(e.dates)) for e in model.experience]
+    d = lambda sid: format_date_range(f(sid) or "") or None  # noqa: E731
+    return [
+        (f(by_id[eid].title), f(by_id[eid].company), d(by_id[eid].dates))
+        for eid in chronological_entry_ids(model)
+    ]
 
 
 def _kinds(doc) -> list[str]:  # type: ignore[no-untyped-def]
     return [s.kind for s in doc.sections]
-
-
-def _subseq(small: list, big: list) -> bool:  # type: ignore[type-arg]
-    it = iter(big)
-    return all(x in it for x in small)
 
 
 def _check(case, kind: str, draft_fn=None):  # type: ignore[no-untyped-def]
@@ -45,8 +49,11 @@ def _check(case, kind: str, draft_fn=None):  # type: ignore[no-untyped-def]
     out_doc = parse_resume(None, None, out)
     out_model = build_resume_model(out_doc)
     assert _trio(out_model) == _trio(model), "entry (title, company, dates) changed or reordered"
-    assert _subseq(_kinds(doc), _kinds(out_doc)), "section order changed"
-    assert set(_kinds(out_doc)) - set(_kinds(doc)) <= {"summary"}
+    out_kinds = _kinds(out_doc)
+    assert list(dict.fromkeys(out_kinds)) == [
+        k for k in CANONICAL_SECTION_ORDER if k in set(out_kinds)
+    ], "sections do not follow canonical ATS order"
+    assert set(out_kinds) - set(_kinds(doc)) <= {"summary"}
     return out, doc
 
 
@@ -55,11 +62,16 @@ def _check(case, kind: str, draft_fn=None):  # type: ignore[no-untyped-def]
 def test_accept_all_and_reject_all(case, kind: str) -> None:  # type: ignore[no-untyped-def]
     out, doc = _check(case, kind)
     if kind == "none":
-        # rejecting every change gives back the original content, only the format differs
-        from noinv_helpers import canon, sstems
+        # rejecting every pending change gives back the original skills & stems (no implied additions)
+        from noinv_helpers import TEMPLATE, canon, grounded_months, sstems
 
+        tmpl_stems = (
+            {stem(w) for w in TEMPLATE}
+            | {stem(m) for m in grounded_months(doc.text)}
+            | {stem("present")}
+        )
         assert canon(out) == canon(doc.text)
-        assert sstems(out) <= sstems(doc.text) | {"summary"}
+        assert sstems(out) <= sstems(doc.text) | tmpl_stems
 
 
 @PARAMS

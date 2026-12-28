@@ -32,7 +32,7 @@ def test_cid_bullets_count_as_bullets() -> None:
 
 def test_docx_list_bullet_style_promotes() -> None:
     doc, m = model_of("docx", UPPER)
-    assert "\n- Led" not in doc.text  # markers are gone in the DOCX text
+    assert "- Led the platform" in doc.text  # List Bullet markers preserved by extract_docx
     assert [e.id for e in m.experience if e.promoted] == ["p1"]
 
 

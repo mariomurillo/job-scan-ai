@@ -15,6 +15,7 @@ from app.checks.recruiter import RECRUITER
 from app.checks.searchability import SEARCHABILITY
 from app.parsing import parse_resume
 from app.rewrite.config import DENSITY_CHANGE_ID
+from app.rewrite.explain import ORDER_BEFORE
 from app.rewrite.report_messages import MESSAGES
 from app.rewrite.types import LengthInfo, PagesInfo, ReportItem
 from app.schemas import CheckResult, JobAnalysis, ResumeDraft, UserLocation
@@ -102,7 +103,11 @@ def _cannot(key: str, action: str | None = None) -> Callable[[Ctx, CheckResult],
 
 def _format(key: str) -> Callable[[Ctx, CheckResult], _Outcome]:
     def rule(c: Ctx, r: CheckResult) -> _Outcome:
-        ids = [x.id for x in c.draft.changes if x.op == "normalize_format" and x.id != DENSITY_ID]
+        ids = [
+            x.id
+            for x in c.draft.changes
+            if x.op == "normalize_format" and x.id != DENSITY_ID and x.before != ORDER_BEFORE
+        ]
         return "fixed", key, ids, None, {}
 
     return rule
@@ -195,6 +200,8 @@ def _pages(c: Ctx, r: CheckResult) -> _Outcome:
     if pg.status == "too_long_unfixable":
         return "cannot_fix", "pages_unfixable", [], None, {"n": n}
     ids = [*pg.drop_change_ids, *([pg.density_change_id] if pg.density_change_id else [])]
+    if not ids and c.length is not None:
+        ids = list(c.length.drop_change_ids)
     found, pending, rejected = _drops(c, ids)
     if rejected:
         return "cannot_fix", "declined", found, None, {"n": n, "m": acc}

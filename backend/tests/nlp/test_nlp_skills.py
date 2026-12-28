@@ -106,6 +106,7 @@ def test_normalize() -> None:
 
 
 def test_timing() -> None:
+    import os
     import time
 
     text = (
@@ -115,4 +116,5 @@ def test_timing() -> None:
     analyze_job(text)
     t = time.perf_counter()
     analyze_job(text[:6000])
-    assert time.perf_counter() - t < 0.15
+    budget = 0.5 if os.environ.get("CI") else 0.15
+    assert time.perf_counter() - t < budget

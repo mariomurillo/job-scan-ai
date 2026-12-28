@@ -21,6 +21,11 @@ cp .env.example .env
 docker compose up --build -d      # or: make docker-up
 # open http://localhost:5173
 ```
+After source changes, run `docker compose up -d --build --force-recreate --wait`.
+Both images contain a copy of the application. Restarting existing containers reuses
+that copy. Check `docker compose ps` and `curl -fsS http://127.0.0.1:5173/api/v1/health`
+to verify that Nginx can reach the new backend. The bind mount keeps `./data` intact.
+
 Stop with `make docker-down`; follow logs with `make logs`. For hot reload:
 `make docker-dev`. Ports are published on `127.0.0.1` only. `make smoke` runs an
 end-to-end smoke test against compose.
@@ -30,8 +35,7 @@ end-to-end smoke test against compose.
 It refuses to start if either port is busy.
 
 ## Where data lives
-Everything is stored in `./data` (`jobscan.db` SQLite file and `uploads/`). Nothing leaves
-your machine: no network calls, no telemetry. The backend container runs as uid 1000, so
+Everything is stored in `./data` (`jobscan.db` SQLite file and `uploads/`). The default configuration processes scans locally. See the remote AI consent options below. The backend container runs as uid 1000, so
 `./data` must be owned by that uid (or set `user: "${UID}:${GID}"` in compose).
 
 ## Backups
@@ -55,7 +59,7 @@ your machine: no network calls, no telemetry. The backend container runs as uid 
 Logs have one line per request and per-scan stage timings; resume and job text are never logged.
 
 ## AI skill extraction (optional)
-Off by default; reports are fully deterministic. Full guide: [docs/llm-providers.md](docs/llm-providers.md). You choose the provider and model in the
+Off by default; reports are fully deterministic. Full guide: [.agents/docs/llm-providers.md](.agents/docs/llm-providers.md). You choose the provider and model in the
 **Settings** page. API keys are never typed in the web UI: they live only in environment
 variables (`RESUMATCH_<PROVIDER>_API_KEY`, for example `RESUMATCH_GEMINI_API_KEY`), in a
 `.env` file that is gitignored. Until a key is set, Settings shows the provider as "not
@@ -101,26 +105,27 @@ echo 'RESUMATCH_GEMINI_API_KEY=your-key' >> .env   # or edit the file; no quotes
 
 ## Improved CV (optional)
 From a report, **Generate improved CV** builds a tailored version of your resume that you review
-change by change, estimate, export (DOCX, PDF, text, Markdown) and re-scan. Nothing is invented,
-the order of your resume is kept, and everything runs locally unless you tick the optional AI
-wording (separate consent; contact data and employer names never leave). Only English,
+change by change, estimate, export (DOCX, PDF, text, Markdown) and re-scan. The generator groups sections in ATS order
+and puts recent jobs first. AI wording is preselected for a ready local model or a remote
+provider with prior resume consent. Uncheck it to use the deterministic engine. Only English,
 structured resumes are accepted. Details, limits and the residual privacy risk of client or
-project names inside bullets: [docs/resume-generation.md](docs/resume-generation.md) and
-[docs/llm-providers.md](docs/llm-providers.md). Env: `RESUMATCH_LLM_RESUME_CONSENT` pre-grants
+project names inside bullets: [.agents/docs/resume-generation.md](.agents/docs/resume-generation.md) and
+[.agents/docs/llm-providers.md](.agents/docs/llm-providers.md). Env: `RESUMATCH_LLM_RESUME_CONSENT` pre-grants
 resume-text consent for env-pinned remote providers. The review answers every warning of the report (words, estimated pages, address): it proposes removable bullet drops and a compact layout, lets you add your city and state or country, and says plainly what it cannot fix without inventing. PDF export needs `pip install -e "backend[pdf]"`.
 
 ### Jobs under a non-standard heading
 If your current job sits under a heading like `Additional Information`, the generator recognises it
-(only the generator: the scan report still warns about the heading), keeps it where it is, lets
+and moves it under Professional Experience in chronological order, lets
 you declare skills on it and tells you in the review. Rules, limits and what is not promoted:
-[docs/resume-generation.md](docs/resume-generation.md). Old drafts ask to be regenerated once.
+[.agents/docs/resume-generation.md](.agents/docs/resume-generation.md). Old drafts ask to be regenerated once.
 
 ### Declaring skills you really have
 The panel "Missing skills you may have" lets you declare a skill the job asks for and your resume
 does not show, choosing the experience(s) it belongs to (up to 3 for the skills list, one for a
-bullet; soft skills only as a bullet). It is stored as your own attested fact, never sent to an AI
-provider, and exported under "Added by you". Rules, the filter for AI-extracted skills and its
-known limits: [docs/resume-generation.md](docs/resume-generation.md).
+bullet; soft skills only as a bullet). The draft stores your original statement.
+When AI wording is enabled, copied bullet statements can be sent to the selected provider
+after local redaction. Set `options.polish_user_facts=false` to exclude them. Rules, the filter for AI-extracted skills and its
+known limits: [.agents/docs/resume-generation.md](.agents/docs/resume-generation.md).
 
 ## Testing
 ```bash
@@ -134,7 +139,7 @@ make ci          # everything above plus ruff format --check and the production 
 - Improved-CV corpus (synthetic resumes and jobs only, never real data): `backend/tests/rewrite/corpus/`; no-invention, order, adversarial-AI and leak suites run in the normal `pytest` run.
 - Performance tests are skipped by default: `.venv/bin/pytest --perf`.
 - E2E against a running stack (e.g. `docker compose up --build`): `cd e2e && E2E_BASE_URL=http://127.0.0.1:5173 npx playwright test`.
-- Calibration notes: `docs/calibration.md`. AI provider guide: `docs/llm-providers.md`.
+- Calibration notes: `.agents/docs/calibration.md`. AI provider guide: `.agents/docs/llm-providers.md`.
 - The AI e2e specs use a fake provider on `127.0.0.1:8791` (override with `FAKE_LLM_PORT`) and are skipped when `E2E_BASE_URL` is set.
 
 ## Troubleshooting

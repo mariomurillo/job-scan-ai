@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db.models import Resume, Scan
 from app.errors import AppError
+from app.rewrite.effective import effective_items
 from app.rewrite.enforce import enforce_draft
 from app.rewrite.render import DraftRejected
 from app.rewrite_api_schemas import ApplyOut
@@ -56,6 +57,7 @@ def apply(db: Session, settings: Settings, rid: str) -> ApplyOut:
         )
         if checked.failed:
             raise AppError("rewrite_failed_verification", "The draft failed verification.", 422)
+        checked.items = effective_items(checked.items, ld.model, ld.facts, job)
         try:
             data = get_docx_exporter().build_docx(checked, ld.model, job, ld.options)
         except DraftRejected as exc:
@@ -100,6 +102,5 @@ def apply(db: Session, settings: Settings, rid: str) -> ApplyOut:
         row.status, row.applied_scan_id, row.applied_resume_id = "applied", report.id, res.id
         row.updated_at = resume_service.now_iso()
         db.commit()
-        logger.info("rewrite_id=%s applied scan_id=%s match_rate=%d", row.id, report.id,
-                    report.match_rate)  # fmt: skip
+        logger.info("event=apply_completed operation=rewrite outcome=success")
         return ApplyOut(scan_id=report.id, resume_id=res.id, match_rate=report.match_rate)

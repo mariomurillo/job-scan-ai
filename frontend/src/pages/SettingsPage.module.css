@@ -15,3 +15,11 @@
 .help pre { background: var(--color-bg); padding: var(--space-2) var(--space-3); border-radius: var(--radius); overflow-x: auto; margin: 0; }
 .notice { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; color: var(--color-muted); font-size: 14px; margin: 0; }
 .link { color: var(--color-primary); }
+.field select { padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius); max-width: 480px; background: var(--color-surface); color: var(--color-text); }
+.permissions { border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-3); margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.permissions legend { font-weight: 600; padding: 0 var(--space-1); }
+.badges { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-3); }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.badgeOk { border-color: var(--color-pass); color: var(--color-pass); }
+.badgeWarn { border-color: var(--color-warn); color: var(--color-warn); }
+.badgeOff { color: var(--color-muted); }

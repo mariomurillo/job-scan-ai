@@ -10,6 +10,7 @@ const baseURL = external ?? `http://127.0.0.1:${frontendPort}`;
 const dataDir = mkdtempSync(join(tmpdir(), "resumatch-e2e-"));
 const backendPort = process.env.E2E_BACKEND_PORT ?? "8000";
 const fakePort = process.env.FAKE_LLM_PORT ?? "8791";
+const browserChannel = process.env.E2E_BROWSER_CHANNEL;
 
 export default defineConfig({
   testDir: "./tests",
@@ -19,7 +20,7 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  projects: [{ name: "chromium", use: { browserName: "chromium", channel: browserChannel } }],
   webServer: external
     ? undefined
     : [
@@ -30,6 +31,7 @@ export default defineConfig({
           // The key reaches the backend only through its environment, like a real install.
           env: {
             RESUMATCH_DATA_DIR: dataDir,
+            RESUMATCH_CORS_ORIGINS: JSON.stringify([baseURL, `http://localhost:${frontendPort}`]),
             RESUMATCH_COMPAT_API_KEY: "e2e-good-key-0001",
             // The suite creates and exports many drafts per minute; the default is 10.
             RESUMATCH_REWRITE_RATE_LIMIT: "1000",

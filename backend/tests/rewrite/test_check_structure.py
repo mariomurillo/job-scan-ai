@@ -106,3 +106,42 @@ def test_missing_bullet_is_an_unaccounted_span_in_complete_mode() -> None:
     d.items.remove(gone)
     assert "unaccounted_span" not in codes(d)
     assert "unaccounted_span" in codes(d, complete=True)
+
+
+def test_entry_tech_stack_and_skill_group_label_protected() -> None:
+    cv = (
+        "Alex Sample\nalex@example.com\n\n"
+        "EXPERIENCE\n"
+        "Senior Engineer, Orbit Systems, Jan 2022 - Present\n"
+        "Technologies: Java, Spring Boot, PostgreSQL\n"
+        "- Built distributed payment services.\n"
+        "Backend Developer, Lumen Works, 2019 - 2021\n"
+        "- Wrote automated tests with pytest.\n\n"
+        "SKILLS\n"
+        "Languages: Java, Python\n"
+    )
+    m = make_model(cv)
+    base = faithful(m)
+    assert verify_draft(base, m, job("java"), complete=True) == []
+
+    # 1. entry_tech_stack cannot be dropped
+    d1 = faithful(m)
+    ts = item(d1, m, "Java, Spring Boot")
+    ts.op, ts.text = "drop", ""
+    d1.dropped = list(ts.sources)
+    assert "forbidden_drop" in {v.code for v in verify_draft(d1, m, job("java"), complete=True)}
+
+    # 2. entry_tech_stack cannot move across entries
+    d2 = faithful(m)
+    item(d2, m, "Java, Spring Boot").entry_id = "e2"
+    assert {v.code for v in verify_draft(d2, m, job("java"), complete=True)} & {
+        "merged_entries",
+        "reordered_entries",
+    }
+
+    # 3. skill_group_label cannot be dropped
+    d3 = faithful(m)
+    lbl = item(d3, m, "Languages")
+    lbl.op, lbl.text = "drop", ""
+    d3.dropped = list(lbl.sources)
+    assert "forbidden_drop" in {v.code for v in verify_draft(d3, m, job("java"), complete=True)}

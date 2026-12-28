@@ -28,20 +28,31 @@ def _guard(url: str, provider: str) -> None:
     netguard.guard_url(url, provider)
 
 
-def _open(req: urllib.request.Request, timeout_s: float) -> tuple[int, bytes]:
-    """Perform one request; returns (status, body capped at MAX_RESPONSE_BYTES + 1)."""
+def _open(
+    req: urllib.request.Request,
+    timeout_s: float,
+    max_bytes: int = MAX_RESPONSE_BYTES,
+) -> tuple[int, bytes]:
+    """Perform one request; returns (status, body capped at max_bytes + 1)."""
     opener = urllib.request.build_opener(_NoRedirect, urllib.request.ProxyHandler({}))
     try:
         with opener.open(req, timeout=timeout_s) as resp:
-            return resp.status, resp.read(MAX_RESPONSE_BYTES + 1)
+            return resp.status, resp.read(max_bytes + 1)
     except urllib.error.HTTPError as exc:
         exc.close()
         return exc.code, b""
 
 
-def _attempt(req: urllib.request.Request, timeout_s: float) -> dict[str, Any]:
+def _attempt(
+    req: urllib.request.Request,
+    timeout_s: float,
+    max_bytes: int = MAX_RESPONSE_BYTES,
+) -> dict[str, Any]:
     try:
-        status, body = _open(req, timeout_s)
+        if max_bytes == MAX_RESPONSE_BYTES:
+            status, body = _open(req, timeout_s)
+        else:
+            status, body = _open(req, timeout_s, max_bytes=max_bytes)
     except TimeoutError as exc:
         raise ProviderError("timeout") from exc
     except urllib.error.URLError as exc:
@@ -54,7 +65,7 @@ def _attempt(req: urllib.request.Request, timeout_s: float) -> dict[str, Any]:
         raise ProviderError("invalid_response")
     if status >= 400:
         raise ProviderError(code_for_status(status))
-    if len(body) > MAX_RESPONSE_BYTES:
+    if len(body) > max_bytes:
         raise ProviderError("invalid_response")
     try:
         data = json.loads(body)
@@ -93,3 +104,20 @@ def post_json(
             raise
     time.sleep(RETRY_DELAY_S)
     return _attempt(req, max(deadline - time.monotonic(), 0.1))
+
+
+def get_json(
+    url: str,
+    headers: dict[str, str],
+    timeout_s: float,
+    provider: str = "",
+    max_bytes: int = 4_000_000,
+) -> dict[str, Any]:
+    """GET JSON and return the decoded object. Shares SSRF guard and no-redirect policy."""
+    _guard(url, provider)
+    req = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json", **headers},
+        method="GET",
+    )
+    return _attempt(req, max(timeout_s, 0.1), max_bytes=max_bytes)

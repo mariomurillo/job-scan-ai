@@ -26,6 +26,10 @@ MSG = {
         "A block that looks like a job was left out of work experience "
         "because it could not be read reliably."
     ),
+    "training_reclassified": (
+        "A short overlapping training engagement was grouped under "
+        "Certifications, Training & Awards."
+    ),
     "no_skills_section": "No skills section was found.",
     "no_summary": "No summary was found.",
     "no_education": "No education section was found.",
@@ -90,7 +94,14 @@ def assess_trust(resume: ParsedDocument, model: ResumeModel) -> TrustReport:
         warnings.append("experience_promoted")
     if model.promotion_skipped:
         warnings.append("experience_not_promoted")
-        log.info("promote_skipped=%s", ",".join(model.promotion_skipped))
+        log.debug("event=promotion_skipped operation=rewrite outcome=skipped")
+    if any(
+        model.section_overrides.get(sid) == "certifications"
+        and sp.section_index < len(resume.sections)
+        and resume.sections[sp.section_index].kind != "education"
+        for sid, sp in model.spans.items()
+    ):
+        warnings.append("training_reclassified")
     kinds = {s.kind for s in resume.sections}
     if "skills" not in kinds or not model.skills:
         warnings.append("no_skills_section")

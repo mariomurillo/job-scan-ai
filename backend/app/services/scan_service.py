@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -12,13 +13,15 @@ from sqlalchemy.orm import Session
 from app.api_schemas import ScanPatch, ScanSummary
 from app.checks import run_checks
 from app.config import Settings
-from app.db.models import Resume, Scan
+from app.db.models import LlmJdCache, Resume, Scan
 from app.errors import AppError
 from app.llm import get_extractor
+from app.llm._common import usage_logger
 from app.llm.base import ExtractedSkill, SkillExtractor
 from app.llm.errors import ProviderError, budget_for
 from app.llm.keys import KeyStore
 from app.llm.merge import merge_llm_skills
+from app.llm.prompt import PROMPT_VERSION
 from app.llm.settings_store import resolve
 from app.nlp import analyze_job, normalize_text
 from app.schemas import (
@@ -114,20 +117,90 @@ def _extract_llm(
     try:
         resolved = resolve(db, settings or Settings(), keys or KeyStore(os.environ))
         if resolved.provider != "none" and not resolved.usable:
+            logger.debug("event=scan_llm stage=resolve outcome=skipped reason=not_configured")
             return None, ["llm_not_configured"]
         extractor = get_extractor(resolved)
         if extractor.name == "none":
             # usable config but the adapter rejected it (get_extractor fell back)
+            logger.debug("event=scan_llm stage=resolve outcome=skipped reason=adapter_unavailable")
             return None, ["llm_not_configured"] if resolved.provider != "none" else []
     except Exception:
-        logger.warning("llm settings resolution failed", exc_info=True)
+        logger.warning(
+            "event=scan_llm stage=resolve outcome=failed error=config fallback=deterministic"
+        )
         return None, ["llm_unavailable"]
-    return _call_extractor(extractor, resolved.model, resolved.is_remote, job_text)
+
+    cache_key = hashlib.sha256(
+        f"{PROMPT_VERSION}|{resolved.provider}|{resolved.model}|{job_text}".encode()
+    ).hexdigest()
+    try:
+        cached = db.get(LlmJdCache, cache_key)
+        if cached is not None:
+            skills = json.loads(cached.skills_json)
+            logger.debug("event=scan_llm stage=cache outcome=hit cache_hit=1")
+            usage_logger.info(
+                "event=llm_usage operation=scan outcome=success in_tok=0 out_tok=0 "
+                "reason_tok=0 cached_tok=0 cache_hit=1"
+            )
+            return (
+                {"provider": resolved.provider, "model": resolved.model, "skills": skills},
+                [f"llm:{resolved.provider}"],
+            )
+    except Exception:
+        logger.warning("event=scan_llm stage=cache_read outcome=failed error=cache")
+    else:
+        logger.debug("event=scan_llm stage=cache outcome=miss cache_hit=0")
+
+    record, warnings = _call_extractor(extractor, resolved.model, resolved.is_remote, job_text)
+    if record is not None:
+        try:
+            existing = db.get(LlmJdCache, cache_key)
+            now = now_iso()
+            skills_json = json.dumps(record["skills"])
+            if existing is not None:
+                existing.skills_json = skills_json
+                existing.created_at = now
+            else:
+                db.add(
+                    LlmJdCache(
+                        cache_key=cache_key,
+                        provider=resolved.provider,
+                        model=resolved.model,
+                        prompt_version=PROMPT_VERSION,
+                        skills_json=skills_json,
+                        created_at=now,
+                    )
+                )
+            db.flush()
+            total = db.scalar(select(func.count()).select_from(LlmJdCache)) or 0
+            if total > 200:
+                oldest = db.scalars(
+                    select(LlmJdCache)
+                    .order_by(LlmJdCache.created_at.asc(), LlmJdCache.cache_key.asc())
+                    .limit(total - 200)
+                ).all()
+                for row in oldest:
+                    db.delete(row)
+                db.flush()
+        except Exception:
+            logger.warning("event=scan_llm stage=cache_write outcome=failed error=cache")
+    return record, warnings
 
 
 def _call_extractor(
     extractor: SkillExtractor, model: str, is_remote: bool, job_text: str
 ) -> tuple[dict[str, Any] | None, list[str]]:
+    started = time.perf_counter()
+    provider = (
+        extractor.name
+        if extractor.name
+        in {"openai", "azure_openai", "anthropic", "gemini", "ollama", "openai_compat", "none"}
+        else "unknown"
+    )
+    locality = "remote" if is_remote else "local"
+    logger.debug(
+        "event=scan_llm stage=extract outcome=started provider=%s locality=%s", provider, locality
+    )
     try:
         skills = extractor.extract(job_text, budget_for(not is_remote))
         record = {
@@ -135,12 +208,47 @@ def _call_extractor(
             "model": model,
             "skills": [s.model_dump() for s in skills],
         }
+        logger.info(
+            "event=scan_llm stage=extract outcome=success provider=%s locality=%s "
+            "duration_ms=%d accepted=%d fallback=none",
+            provider,
+            locality,
+            int((time.perf_counter() - started) * 1000),
+            len(skills),
+        )
         return record, [f"llm:{extractor.name}"]
     except ProviderError as exc:
-        logger.warning("llm extractor failed provider=%s code=%s", extractor.name, exc.code)
+        code = (
+            exc.code
+            if exc.code
+            in {
+                "timeout",
+                "unreachable",
+                "provider_unavailable",
+                "invalid_response",
+                "invalid_config",
+                "rate_limited",
+                "server_error",
+            }
+            else "provider_error"
+        )
+        logger.warning(
+            "event=scan_llm stage=extract outcome=failed provider=%s locality=%s "
+            "duration_ms=%d error=%s fallback=deterministic",
+            provider,
+            locality,
+            int((time.perf_counter() - started) * 1000),
+            code,
+        )
         return None, ["llm_unavailable"]
     except Exception:
-        logger.warning("llm extractor failed; continuing without it", exc_info=True)
+        logger.warning(
+            "event=scan_llm stage=extract outcome=failed provider=%s locality=%s "
+            "duration_ms=%d error=internal fallback=deterministic",
+            provider,
+            locality,
+            int((time.perf_counter() - started) * 1000),
+        )
         return None, ["llm_unavailable"]
 
 
@@ -150,7 +258,7 @@ def _apply_llm(job: JobAnalysis, record: dict[str, Any] | None, warnings: list[s
             skills = [ExtractedSkill.model_validate(x) for x in record.get("skills", [])]
             job = merge_llm_skills(job, skills)
         except Exception:
-            logger.warning("stored llm skills could not be applied", exc_info=True)
+            logger.warning("event=scan_llm stage=apply outcome=failed error=invalid_response")
     job.warnings.extend(warnings)
     return job
 
@@ -260,15 +368,8 @@ def create_scan(
         db.rollback()
         raise
     logger.info(
-        "scan_id=%s parse=%.1fms analyze=%.1fms match=%.1fms checks=%.1fms "
-        "llm=%.1fms match_rate=%d",
-        report.id,
-        timings["parse"],
-        timings["analyze"],
-        timings["match"],
-        timings["checks"],
-        timings["llm"],
-        report.match_rate,
+        "event=scan_completed operation=scan stage=complete outcome=success duration_ms=%.1f",
+        sum(timings.values()),
     )
     return report
 

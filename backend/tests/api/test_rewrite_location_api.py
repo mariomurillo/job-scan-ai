@@ -149,4 +149,4 @@ def test_export_roundtrip_and_logs(rw: TestClient, caplog) -> None:  # type: ign
             assert "Austin, TX" in r.text
             assert parse_resume(None, None, r.text).contact.has_address is True
     msgs = " ".join(rec.getMessage() for rec in caplog.records)
-    assert "Austin" not in msgs and "location set" in msgs
+    assert "Austin" not in msgs and "event=location_set" in msgs

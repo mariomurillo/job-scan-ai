@@ -15,6 +15,7 @@ from app.services.rewrite_export_port import set_docx_exporter
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "rewrite"))
 from length_helpers import long_resume  # noqa: E402
+from p17_helpers import long_no_address  # noqa: E402
 
 JD = JOB + " Java."
 
@@ -68,7 +69,7 @@ def test_reject_each_drop_raises_words_and_never_500(real: TestClient) -> None:
 
 
 def test_density_accepted_is_honoured_by_export_and_apply(real: TestClient) -> None:
-    out = _create(real, long_resume(5, 8))
+    out = _create(real, long_no_address(10, 9))
     rid = out["id"]
     assert out["pages"]["density_change_id"] == "c_density"
     real.patch(f"{P}/rewrites/{rid}", json={"accept_all": True})
@@ -77,7 +78,7 @@ def test_density_accepted_is_honoured_by_export_and_apply(real: TestClient) -> N
     e = real.post(f"{P}/rewrites/{rid}/export?format=docx")
     assert e.status_code == 200
     d = docx.Document(io.BytesIO(e.content))
-    assert d.styles["Normal"].font.size.pt == 10.5
+    assert d.styles["Normal"].font.size.pt == 10
     a = real.post(f"{P}/rewrites/{rid}/apply", json={})
     assert a.status_code == 201, a.text
     scan = real.get(f"{P}/scans/{a.json()['scan_id']}").json()
@@ -86,14 +87,14 @@ def test_density_accepted_is_honoured_by_export_and_apply(real: TestClient) -> N
 
 
 def test_density_rejected_exports_normal(real: TestClient) -> None:
-    out = _create(real, long_resume(5, 8))
+    out = _create(real, long_no_address(10, 9))
     rid = out["id"]
     real.patch(f"{P}/rewrites/{rid}", json={"accept_all": True})
     real.patch(f"{P}/rewrites/{rid}", json={"decisions": [
         {"change_id": "c_density", "decision": "rejected"}]})  # fmt: skip
     e = real.post(f"{P}/rewrites/{rid}/export?format=docx")
     d = docx.Document(io.BytesIO(e.content))
-    assert d.styles["Normal"].font.size.pt == 11
+    assert d.styles["Normal"].font.size.pt == 10.5
 
 
 @pytest.mark.parametrize("seed", range(6))

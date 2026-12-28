@@ -32,16 +32,21 @@ class LayoutSpec:
     density: Density
     margin_mm: float
     body_pt: float
-    name_pt: float = 16
-    heading_pt: float = 12
-    leading: float = 1.25  # line height relative to the font size
-    space_after_pt: float = 2  # name and heading
-    para_after_pt: float = 2  # every other non-bullet block
-    bullet_after_pt: float = 2
-    heading_before_pt: float = 10
-    bullet_indent_pt: float = 12
+    meta_pt: float = 10.0
+    name_pt: float = 16.0
+    heading_pt: float = 11.0
+    leading: float = 1.15  # line height relative to the font size
+    space_after_pt: float = 2.5  # name, contact, and heading
+    para_after_pt: float = 1.5  # every other non-bullet block
+    bullet_after_pt: float = 1.5
+    heading_before_pt: float = 7.0
+    entry_before_pt: float = 4.5
+    entry_after_pt: float = 1.5
+    tech_before_pt: float = 0.5
+    tech_after_pt: float = 2.5
+    bullet_indent_pt: float = 12.0
     bullet_prefix: str = ""
-    frame_padding_pt: float = 0  # reportlab frames pad every side by 6 pt; Word does not
+    frame_padding_pt: float = 0.0  # reportlab frames pad every side by 6 pt; Word does not
 
     def __post_init__(self) -> None:
         if self.body_pt < MIN_BODY_PT or self.margin_mm < MIN_MARGIN_MM:
@@ -49,17 +54,83 @@ class LayoutSpec:
 
 
 SPECS: dict[tuple[str, str], LayoutSpec] = {
-    ("docx", "normal"): LayoutSpec("normal", 20, 11, bullet_indent_pt=18),
-    ("docx", "compact"): LayoutSpec("compact", 15, 10.5, heading_before_pt=6, bullet_indent_pt=18),
+    ("docx", "normal"): LayoutSpec(
+        "normal",
+        margin_mm=15.0,
+        body_pt=10.5,
+        meta_pt=10.0,
+        name_pt=16.0,
+        heading_pt=11.0,
+        leading=1.15,
+        space_after_pt=2.5,
+        para_after_pt=1.5,
+        bullet_after_pt=1.5,
+        heading_before_pt=7.0,
+        entry_before_pt=4.5,
+        entry_after_pt=1.5,
+        tech_before_pt=0.5,
+        tech_after_pt=2.5,
+        bullet_indent_pt=18.0,
+    ),
+    ("docx", "compact"): LayoutSpec(
+        "compact",
+        margin_mm=12.7,
+        body_pt=10.0,
+        meta_pt=9.5,
+        name_pt=15.0,
+        heading_pt=10.5,
+        leading=1.10,
+        space_after_pt=2.0,
+        para_after_pt=1.0,
+        bullet_after_pt=1.0,
+        heading_before_pt=5.0,
+        entry_before_pt=3.5,
+        entry_after_pt=1.0,
+        tech_before_pt=0.5,
+        tech_after_pt=2.0,
+        bullet_indent_pt=18.0,
+    ),
     ("pdf", "normal"): LayoutSpec(
-        "normal", 20, 10.5, para_after_pt=0, bullet_after_pt=1, bullet_prefix="- ",
-        frame_padding_pt=6,
+        "normal",
+        margin_mm=15.0,
+        body_pt=10.5,
+        meta_pt=10.0,
+        name_pt=15.5,
+        heading_pt=11.0,
+        leading=1.18,
+        space_after_pt=2.5,
+        para_after_pt=1.5,
+        bullet_after_pt=1.5,
+        heading_before_pt=7.0,
+        entry_before_pt=4.5,
+        entry_after_pt=1.5,
+        tech_before_pt=0.5,
+        tech_after_pt=2.5,
+        bullet_indent_pt=12.0,
+        bullet_prefix="- ",
+        frame_padding_pt=6.0,
     ),
     ("pdf", "compact"): LayoutSpec(
-        "compact", 15, 10, para_after_pt=0, bullet_after_pt=1, heading_before_pt=6,
-        bullet_prefix="- ", frame_padding_pt=6,
+        "compact",
+        margin_mm=12.7,
+        body_pt=10.0,
+        meta_pt=9.5,
+        name_pt=14.5,
+        heading_pt=10.5,
+        leading=1.12,
+        space_after_pt=2.0,
+        para_after_pt=1.0,
+        bullet_after_pt=1.0,
+        heading_before_pt=5.0,
+        entry_before_pt=3.5,
+        entry_after_pt=1.0,
+        tech_before_pt=0.5,
+        tech_after_pt=2.0,
+        bullet_indent_pt=12.0,
+        bullet_prefix="- ",
+        frame_padding_pt=6.0,
     ),
-}  # fmt: skip
+}
 
 
 def get_spec(fmt: Format, density: str = "normal") -> LayoutSpec:
@@ -87,10 +158,10 @@ def text_width(s: str, bold: bool, pt: float) -> float:
     return total * pt / 1000
 
 
-def _count_lines(text: str, bold: bool, pt: float, avail: float) -> int:
-    space = text_width(" ", bold, pt)
+def _count_lines_weighted(words: list[tuple[str, bool]], pt: float, avail: float) -> int:
     lines, cur = 1, 0.0
-    for word in text.split():
+    for word, bold in words:
+        space = text_width(" ", bold, pt)
         w = text_width(word, bold, pt)
         if cur and cur + space + w <= avail:
             cur += space + w
@@ -110,15 +181,61 @@ def _count_lines(text: str, bold: bool, pt: float, avail: float) -> int:
     return lines
 
 
+def _count_lines(text: str, bold: bool, pt: float, avail: float) -> int:
+    return _count_lines_weighted([(w, bold) for w in text.split()], pt, avail)
+
+
 def _metrics(b: Block, spec: LayoutSpec) -> tuple[float, bool, float, float, float]:
     """(font pt, bold, indent pt, space before, space after)."""
     if b.kind == "name":
-        return spec.name_pt, True, 0, 0, spec.space_after_pt
+        return spec.name_pt, True, 0.0, 0.0, spec.space_after_pt
+    if b.kind == "headline":
+        return spec.body_pt, True, 0.0, 0.0, spec.para_after_pt
+    if b.kind == "contact":
+        return spec.meta_pt, False, 0.0, 0.0, spec.space_after_pt
     if b.kind == "heading":
-        return spec.heading_pt, True, 0, spec.heading_before_pt, spec.space_after_pt
+        return spec.heading_pt, True, 0.0, spec.heading_before_pt, spec.space_after_pt
+    if b.kind == "entry_header":
+        return spec.body_pt, True, 0.0, spec.entry_before_pt, spec.entry_after_pt
+    if b.kind == "tech_stack":
+        return spec.meta_pt, False, 0.0, spec.tech_before_pt, spec.tech_after_pt
+    if b.kind == "skill_group":
+        return spec.body_pt, False, 0.0, 0.0, spec.para_after_pt
     if b.kind == "bullet":
-        return spec.body_pt, False, spec.bullet_indent_pt, 0, spec.bullet_after_pt
-    return spec.body_pt, b.kind == "title", 0, 0, spec.para_after_pt
+        return spec.body_pt, False, spec.bullet_indent_pt, 0.0, spec.bullet_after_pt
+    return spec.body_pt, b.kind == "title", 0.0, 0.0, spec.para_after_pt
+
+
+def _block_lines(b: Block, spec: LayoutSpec, pt: float, bold: bool, avail: float) -> int:
+    if b.kind == "entry_header":
+        left = (
+            f"{b.text} \u2014 {b.secondary}" if b.text and b.secondary else (b.text or b.secondary)
+        )
+        if b.right:
+            left_w = text_width(left, True, spec.body_pt)
+            right_w = text_width(b.right, False, spec.meta_pt)
+            if left_w + 18.0 + right_w <= avail:
+                return 1
+            return _count_lines(left, True, spec.body_pt, avail) + _count_lines(
+                b.right, False, spec.meta_pt, avail
+            )
+        return _count_lines(left, True, spec.body_pt, avail)
+    if b.kind == "tech_stack":
+        if b.secondary:
+            words = [(w, True) for w in f"{b.text}:".split()] + [
+                (w, False) for w in b.secondary.split()
+            ]
+            return _count_lines_weighted(words, pt, avail)
+        return _count_lines(b.text, False, pt, avail)
+    if b.kind == "skill_group":
+        if b.secondary:
+            words = [(w, True) for w in f"{b.text}:".split()] + [
+                (w, False) for w in b.secondary.split()
+            ]
+            return _count_lines_weighted(words, pt, avail)
+        return _count_lines(b.text, True, pt, avail)
+    text = spec.bullet_prefix + b.text if b.kind == "bullet" else b.text
+    return _count_lines(text, bold, pt, avail)
 
 
 def estimate_pages(blocks: list[Block], spec: LayoutSpec, page_size: str = "A4") -> PageEstimate:
@@ -130,18 +247,27 @@ def estimate_pages(blocks: list[Block], spec: LayoutSpec, page_size: str = "A4")
     prepared: list[tuple[int, float, float, float, bool]] = []
     for b in blocks:
         pt, bold, indent, before, after = _metrics(b, spec)
-        text = spec.bullet_prefix + b.text if b.kind == "bullet" else b.text
-        n = _count_lines(text, bold, pt, max(width - indent, pt))
-        prepared.append((n, pt * spec.leading, before, after, b.kind in ("heading", "title")))
+        avail = max(width - indent, pt)
+        n = _block_lines(b, spec, pt, bold, avail)
+        keep = b.kind in ("heading", "entry_header", "title")
+        prepared.append((n, pt * spec.leading, before, after, keep))
     pages, y, prev_after, total = 1, 0.0, 0.0, 0
     for i, (n, line_h, before, after, keep) in enumerate(prepared):
         total += n
         gap = max(before, prev_after) if y > 0 else 0.0
         need = gap + line_h
-        if keep and i + 1 < len(prepared):
-            nn, nlh, nb, _, _ = prepared[i + 1]
-            need += max(after, nb) + nlh if nn else 0
-        if y > 0 and y + need > height:
+        if keep:
+            # Headings and entry headers can form a chain. Reserve the following
+            # paragraph too, as ReportLab's KeepTogether does.
+            need += (n - 1) * line_h
+            end, trailing = i, after
+            while end + 1 < len(prepared) and prepared[end][4]:
+                end += 1
+                nn, nlh, nb, trailing_after, _ = prepared[end]
+                need += max(trailing, nb) + nn * nlh
+                trailing = trailing_after
+            need += trailing
+        if y > 0 and y + need > height and need - gap <= height:
             pages, y, gap = pages + 1, 0.0, 0.0
         y += gap
         for k in range(n):

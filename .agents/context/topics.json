@@ -1,0 +1,192 @@
+[
+  {
+    "name": "scan pipeline",
+    "description": "End-to-end scan orchestration from resume/JD input through NLP, scoring, and ATS checks.",
+    "files": [
+      "backend/app/services/scan_service.py",
+      "backend/app/scoring",
+      "backend/app/nlp"
+    ]
+  },
+  {
+    "name": "resume parsing",
+    "description": "Resume document ingestion and section extraction (PDF, DOCX, plain text).",
+    "files": [
+      "backend/app/parsing"
+    ]
+  },
+  {
+    "name": "keyword extraction",
+    "description": "NLP tokenization, phrase extraction, and skill normalization for resumes and job descriptions.",
+    "files": [
+      "backend/app/nlp"
+    ]
+  },
+  {
+    "name": "matching & scoring",
+    "description": "Deterministic keyword matching, weighting, and overall scan score computation.",
+    "files": [
+      "backend/app/scoring"
+    ]
+  },
+  {
+    "name": "ats checks",
+    "description": "Heuristic ATS compatibility and formatting checks run on parsed resumes.",
+    "files": [
+      "backend/app/checks"
+    ]
+  },
+  {
+    "name": "history",
+    "description": "Scan history persistence API endpoints and frontend history views.",
+    "files": [
+      "backend/app/api/history.py",
+      "frontend/src/features/history"
+    ]
+  },
+  {
+    "name": "llm providers",
+    "description": "Provider registry, settings storage, API key handling, and HTTP client helpers.",
+    "files": [
+      "backend/app/llm/registry.py",
+      "backend/app/llm/settings_store.py",
+      "backend/app/llm/keys.py",
+      "backend/app/llm/http.py"
+    ]
+  },
+  {
+    "name": "llm consent",
+    "description": "User consent state and API endpoints controlling optional external LLM usage.",
+    "files": [
+      "backend/app/llm/settings_store.py",
+      "backend/app/api/llm_settings.py"
+    ]
+  },
+  {
+    "name": "scan llm merge",
+    "description": "Merging optional LLM scan insights back into deterministic scan results.",
+    "files": [
+      "backend/app/llm/merge.py",
+      "backend/app/services/scan_service.py"
+    ]
+  },
+  {
+    "name": "llm tuning",
+    "description": "Prompt construction, OpenAI-compatible client integration, and error normalization.",
+    "files": [
+      "backend/app/llm/prompt.py",
+      "backend/app/llm/openai_compat.py",
+      "backend/app/llm/errors.py"
+    ]
+  },
+  {
+    "name": "rewrite engine",
+    "description": "Core resume rewrite generation engine and deterministic grounding checker.",
+    "files": [
+      "backend/app/rewrite/engine.py",
+      "backend/app/rewrite/checker.py"
+    ]
+  },
+  {
+    "name": "implications",
+    "description": "Curated skill implications graph, verification rules, and documentation.",
+    "files": [
+      "backend/app/nlp/implications.py",
+      "backend/app/nlp/data/implications.json",
+      "backend/app/rewrite/check_implications.py",
+      ".agents/docs/implications.md"
+    ]
+  },
+  {
+    "name": "user facts",
+    "description": "Extraction and modeling of verified user facts, items, and fact-derived skills.",
+    "files": [
+      "backend/app/rewrite/user_facts.py",
+      "backend/app/rewrite/user_items.py",
+      "backend/app/rewrite/fact_skills.py"
+    ]
+  },
+  {
+    "name": "confirmable skills",
+    "description": "Detection and persistence of skills users can explicitly confirm before rewriting.",
+    "files": [
+      "backend/app/rewrite/confirmable.py",
+      "backend/app/services/rewrite_store.py"
+    ]
+  },
+  {
+    "name": "promotion",
+    "description": "Plan 19: promoting misplaced jobs outside Experience into ResumeModel entries (p*).",
+    "files": [
+      "backend/app/rewrite/promote.py",
+      "backend/app/rewrite/builder.py"
+    ]
+  },
+  {
+    "name": "length & fit_pages",
+    "description": "Resume length estimation and page-fitting heuristics for exported documents.",
+    "files": [
+      "backend/app/rewrite/length.py",
+      "backend/app/rewrite/fit_pages.py"
+    ]
+  },
+  {
+    "name": "rewrite export",
+    "description": "Rendering and serving rewritten resumes into downloadable export formats.",
+    "files": [
+      "backend/app/rewrite/export",
+      "backend/app/services/rewrite_export.py"
+    ]
+  },
+  {
+    "name": "rewrite api",
+    "description": "FastAPI endpoints and orchestration service for resume rewrite workflows.",
+    "files": [
+      "backend/app/api/rewrites.py",
+      "backend/app/services/rewrite_service.py"
+    ]
+  },
+  {
+    "name": "frontend rewrite ui",
+    "description": "Rewrite page and interactive feature components in the React frontend.",
+    "files": [
+      "frontend/src/pages/RewritePage.tsx",
+      "frontend/src/features/rewrite"
+    ]
+  },
+  {
+    "name": "e2e fake llm",
+    "description": "Playwright end-to-end tests exercising scan and rewrite flows against a fake LLM.",
+    "files": [
+      "e2e/tests/llm-scan.spec.ts",
+      "e2e/tests/rewrite-llm.spec.ts"
+    ]
+  },
+  {
+    "name": "data & privacy",
+    "description": "Database layer, persistence models, and resume generation privacy documentation.",
+    "files": [
+      "backend/app/db",
+      ".agents/docs/resume-generation.md"
+    ]
+  },
+  {
+    "name": "build & ci",
+    "description": "Repository Makefile targets and continuous integration verification script.",
+    "files": [
+      "Makefile",
+      "scripts/ci.sh"
+    ]
+  },
+  {
+    "name": "agent context",
+    "description": "Agent navigation guide, decision index, and SQLite context index builder.",
+    "files": [
+      "context.md",
+      ".agents/README.md",
+      ".agents/decisions/INDEX.md",
+      ".agents/history/INDEX.md",
+      "scripts/build_context_index.py"
+    ]
+  }
+]

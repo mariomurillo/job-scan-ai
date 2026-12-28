@@ -4,6 +4,8 @@ Order: word-range drops, then (if the page estimate is over the target) the comp
 change `c_density` (content untouched), then more drops. Nothing is forced when it cannot fit.
 """
 
+from collections.abc import Sequence
+
 from app.rewrite.config import DENSITY_CHANGE_ID, WORDS_MAX, WORDS_MIN
 from app.rewrite.effective import effective_items
 from app.rewrite.explain import (
@@ -16,13 +18,18 @@ from app.rewrite.export.density import density_of
 from app.rewrite.export.layout import build_layout
 from app.rewrite.export.metrics import estimate_pages, get_spec
 from app.rewrite.length import measure, plain_text, plan_drops, undo_drops, words_of
+from app.rewrite.relevance import WeightsLike
 from app.rewrite.rescore import rescore_text
 from app.rewrite.types import LengthInfo, PagesInfo
-from app.schemas import Change, JobAnalysis, ResumeDraft, ResumeModel
+from app.schemas import Change, JobAnalysis, ResumeDraft, ResumeModel, UserFact
 
 
 def pages_for(draft: ResumeDraft, model: ResumeModel, size: str, density: str) -> int:
-    return estimate_pages(build_layout(draft, model), get_spec("docx", density), size).pages
+    blocks = build_layout(draft, model)
+    return max(
+        estimate_pages(blocks, get_spec("docx", density), size).pages,
+        estimate_pages(blocks, get_spec("pdf", density), size).pages,
+    )
 
 
 def accepted_view(draft: ResumeDraft) -> ResumeDraft:
@@ -57,7 +64,7 @@ def _guard(
 
 
 def fit_draft(
-    draft: ResumeDraft, model: ResumeModel, job: JobAnalysis, weights: dict[str, float],
+    draft: ResumeDraft, model: ResumeModel, job: JobAnalysis, weights: WeightsLike,
     ex: set[str], words_before: int, source_pages: int | None, size: str, target_pages: int,
 ) -> tuple[ResumeDraft, LengthInfo, PagesInfo]:  # fmt: skip
     """Return the draft with the proposed drops/density and the two info blocks."""
@@ -134,12 +141,16 @@ def refresh(
     model: ResumeModel,
     preview: str,
     size: str,
+    user_facts: Sequence[UserFact] = (),
 ) -> tuple[LengthInfo | None, PagesInfo | None]:
     """Recompute the decision-dependent numbers on every view (never persisted)."""
+    accepted = accepted_view(draft)
+    accepted.items = effective_items(accepted.items, model, user_facts)
+    draft = draft.model_copy(update={"items": effective_items(draft.items, model, user_facts)})
     if length is not None:
         length = length.model_copy(update={
             "words_after_accepted": measure(preview),
-            "words_after_all": measure(plain_text(effective_items(draft.items, model))),
+            "words_after_all": measure(plain_text(draft.items)),
         })  # fmt: skip
     if pages is not None:
         pages = pages.model_copy(update={
@@ -148,7 +159,7 @@ def refresh(
                 draft, model, size, "compact" if pages.density_change_id else "normal"
             ),
             "estimated_after_accepted": pages_for(
-                accepted_view(draft), model, size, density_of(draft)
+                accepted, model, size, density_of(draft)
             ),
         })  # fmt: skip
     return length, pages

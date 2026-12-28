@@ -31,7 +31,7 @@ def test_z2_case() -> None:
     assert [(h, texts(m, ids)) for h, ids in m.other] == [
         ("Additional Information", ["Languages: English"])
     ]
-    assert m.model_version == 2 and m.promotion_skipped == []
+    assert m.model_version == 3 and m.promotion_skipped == []
 
 
 def test_z1_case() -> None:

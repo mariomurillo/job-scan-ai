@@ -12,17 +12,24 @@ MAX_TOKENS = 4096  # thinking shares this budget (exception to MAX_OUTPUT_TOKENS
 
 class AnthropicExtractor(BaseAdapter):
     def _request(
-        self, prompt: str, schema: dict[str, Any] | None = None
+        self,
+        prompt: str,
+        schema: dict[str, Any] | None = None,
+        *,
+        max_tokens: int | None = None,
+        system_prompt: str | None = None,
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         body: dict[str, Any] = {
             "model": self.model,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": max_tokens or MAX_TOKENS,
             "messages": [{"role": "user", "content": prompt}],
             "output_config": {
                 "effort": "low",
                 "format": {"type": "json_schema", "schema": schema or SKILLS_SCHEMA},
             },
         }
+        if system_prompt:
+            body["system"] = system_prompt
         headers = {"x-api-key": self._api_key or "", "anthropic-version": API_VERSION}
         return f"{self.base_url}/v1/messages", headers, body
 

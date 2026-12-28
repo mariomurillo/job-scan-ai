@@ -1,4 +1,4 @@
-"""Redaction before anything leaves the machine (plan 16d). Pure, no I/O.
+"""Redaction before anything leaves the machine (plan 16d / Phase 4). Pure, no I/O.
 
 Only bullet/summary texts that the LLM may rephrase are sent, with contact data replaced by
 markers and company names replaced by `[COMPANY_n]`. The marker -> name map lives only in
@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.rewrite.normalize import squash
-from app.rewrite.recency import recency_ids
+from app.rewrite.recency import chronological_entry_ids, is_current_entry
 from app.schemas import ParsedDocument, ResumeDraft, ResumeModel, UserLocation
 
 MAX_RESUME_CHARS = 12_000
@@ -28,6 +28,10 @@ class LlmItem:
     sources: list[str]
     original: str  # never sent
     locked: bool = False
+    tense_hint: str = "past"
+    role: str = "bullet"
+    entry_id: str | None = None
+    is_user_fact: bool = False
 
 
 @dataclass
@@ -76,6 +80,13 @@ def _companies(model: ResumeModel) -> dict[str, str]:
     return {f"[COMPANY_{n}]": name for n, name in enumerate(names, 1)}
 
 
+def terms_and_companies(
+    model: ResumeModel, doc: ParsedDocument, loc: UserLocation | None = None
+) -> tuple[list[tuple[str, str]], dict[str, str]]:
+    """Shared local PII terms and company-marker mapping (memory only)."""
+    return _terms(model, doc, loc), _companies(model)
+
+
 def redact_text(text: str, terms: list[tuple[str, str]], companies: dict[str, str]) -> str:
     out = squash(text)
     for value, tag in terms:
@@ -90,25 +101,96 @@ def restore(text: str, companies: dict[str, str]) -> str:
 
 
 def _recent_ids(model: ResumeModel) -> set[str]:
-    return set(recency_ids(model)[:RECENT_ENTRIES])
+    return set(chronological_entry_ids(model)[:RECENT_ENTRIES])
 
 
 def redact_for_llm(
-    model: ResumeModel, draft: ResumeDraft, doc: ParsedDocument, loc: UserLocation | None = None
+    model: ResumeModel,
+    draft: ResumeDraft,
+    doc: ParsedDocument,
+    loc: UserLocation | None = None,
+    *,
+    polish_user_facts: bool = True,
+    include_summary: bool = True,
 ) -> LlmPayload:
     terms, companies = _terms(model, doc, loc), _companies(model)
     pay = LlmPayload(companies=companies)
+    original_facts = {
+        ch.item_ids[0]: ch.before
+        for ch in draft.changes
+        if ch.id.startswith("c_hygiene_") and len(ch.item_ids) == 1 and ch.before is not None
+    }
     for it in draft.items:
+        if it.decision == "rejected":
+            continue
+        if (
+            polish_user_facts
+            and it.role == "bullet"
+            and it.user_fact_id is not None
+            and it.op in ("user_fact", "rephrase")
+        ):
+            original = original_facts.get(it.id, it.text)
+            red = redact_text(original, terms, companies)
+            other = [t for t in MARKER.findall(red) if not t.startswith("COMPANY_")]
+            hint = "present" if is_current_entry(model, it.entry_id) else "past"
+            pay.items.append(
+                LlmItem(
+                    it.id,
+                    red,
+                    [],
+                    original,
+                    locked=bool(other),
+                    tense_hint=hint,
+                    role=it.role,
+                    entry_id=it.entry_id,
+                    is_user_fact=True,
+                )
+            )
+            continue
         if it.role not in ("bullet", "summary") or it.origin != "engine" or not it.sources:
             continue
-        if it.op not in ("keep", "imply", "surface") or it.decision == "rejected":
-            continue  # reordered / composed / user items are never sent
-        red = redact_text(it.text, terms, companies)
-        other = [t for t in MARKER.findall(red) if not t.startswith("COMPANY_")]
-        locked = it.op != "keep" or bool(other)
-        pay.items.append(LlmItem(it.id, red, list(it.sources), it.text, locked=locked))
+        if it.role == "bullet" and it.op in ("keep", "reorder", "imply", "surface"):
+            red = redact_text(it.text, terms, companies)
+            other = [t for t in MARKER.findall(red) if not t.startswith("COMPANY_")]
+            locked = it.op not in ("keep", "reorder") or bool(other)
+            hint = "present" if is_current_entry(model, it.entry_id) else "past"
+            pay.items.append(
+                LlmItem(
+                    it.id,
+                    red,
+                    list(it.sources),
+                    it.text,
+                    locked=locked,
+                    tense_hint=hint,
+                    role=it.role,
+                    entry_id=it.entry_id,
+                    is_user_fact=it.user_fact_id is not None,
+                )
+            )
+            continue
+        if include_summary and it.role == "summary" and it.op in ("keep", "imply", "surface"):
+            red = redact_text(it.text, terms, companies)
+            other = [t for t in MARKER.findall(red) if not t.startswith("COMPANY_")]
+            locked = it.op != "keep" or bool(other)
+            pay.items.append(
+                LlmItem(
+                    it.id,
+                    red,
+                    list(it.sources),
+                    it.text,
+                    locked=locked,
+                    tense_hint="present",
+                    role=it.role,
+                    entry_id=it.entry_id,
+                    is_user_fact=it.user_fact_id is not None,
+                )
+            )
     if sum(len(i.text) for i in pay.items) > MAX_RESUME_CHARS:
         recent = _recent_ids(model)
-        keep = {it.id for it in draft.items if it.entry_id in recent or it.role == "summary"}
+        keep = {
+            it.id
+            for it in draft.items
+            if it.entry_id in recent or it.role == "summary" or it.user_fact_id is not None
+        }
         pay.items = [i for i in pay.items if i.id in keep]
     return pay

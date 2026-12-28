@@ -3,8 +3,9 @@ WORKDIR /build
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY pyproject.toml ./
+RUN python -c "import subprocess, sys, tomllib; p = tomllib.load(open('pyproject.toml', 'rb'))['project']; deps = p['dependencies'] + p['optional-dependencies']['pdf']; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--no-cache-dir', *deps])"
 COPY app ./app
-RUN pip install --no-cache-dir ".[pdf]"
+RUN pip install --no-cache-dir --no-deps .
 
 FROM python:3.12-slim
 ENV PATH="/opt/venv/bin:$PATH" \

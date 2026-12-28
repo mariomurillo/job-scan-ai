@@ -19,7 +19,7 @@ def cv(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     monkeypatch.setattr(source, "reparse_resume", lambda r, s: parse_resume(None, None, text))
 
 
-def old_shape(c, rid: str) -> None:  # type: ignore[no-untyped-def]
+def old_shape(c, rid: str, version: int = 1) -> None:  # type: ignore[no-untyped-def]
     """Rewrite the stored model_json the way a pre-plan-19 build wrote it."""
     with c.app.state.session_factory() as db:
         from app.db.models import Rewrite
@@ -29,19 +29,31 @@ def old_shape(c, rid: str) -> None:  # type: ignore[no-untyped-def]
         d.pop(k)
     for e in d["experience"]:
         e.pop("promoted")
+        e.pop("tech_stack")
+    if version == 2:
+        d["model_version"] = 2
     set_row(c, rid, model_json=json.dumps(d))
 
 
-def test_old_draft_outdated_once_and_usable(rw) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("version", [1, 2])
+def test_old_draft_requires_regeneration(rw, version: int) -> None:  # type: ignore[no-untyped-def]
     _, out = setup(rw)
     assert "rewrite_outdated" not in out["warnings"]
     assert "rewrite_outdated" not in rw.get(f"{P}/rewrites/{out['id']}").json()["warnings"]
-    old_shape(rw, out["id"])
+    old_shape(rw, out["id"], version)
     got = rw.get(f"{P}/rewrites/{out['id']}").json()
     assert got["warnings"].count("rewrite_outdated") == 1
-    assert rw.post(f"{P}/rewrites/{out['id']}/facts", json=bullet()).status_code == 201
+    url = f"{P}/rewrites/{out['id']}"
+    for response in (
+        rw.patch(url, json={"accept_all": True}),
+        rw.post(f"{url}/export?format=txt"),
+        rw.post(f"{url}/facts", json=bullet()),
+    ):
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "rewrite_outdated"
     r = rw.post(f"{P}/rewrites/{out['id']}/regenerate", json={})
     assert r.status_code == 200 and "rewrite_outdated" not in r.json()["warnings"]
+    assert rw.post(f"{url}/facts", json=bullet()).status_code == 201
 
 
 def test_regenerate_promotes_and_keeps_facts(rw, monkeypatch) -> None:  # type: ignore[no-untyped-def]

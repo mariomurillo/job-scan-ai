@@ -12,8 +12,12 @@ from app.rewrite_api_schemas import (
     ApplyOut,
     EligibilityOut,
     EmptyBody,
+    FactContextPreviewIn,
+    FactContextPreviewOut,
     FactsLimitIn,
     FactsOut,
+    FactSuggestionIn,
+    FactSuggestionOut,
     RewriteCreate,
     RewriteList,
     RewriteOut,
@@ -24,6 +28,7 @@ from app.security import RateLimiter, require_local_client, require_local_origin
 from app.services import (
     rewrite_apply,
     rewrite_export,
+    rewrite_fact_suggestions,
     rewrite_facts,
     rewrite_location,
     rewrite_service,
@@ -145,6 +150,33 @@ def list_facts(rid: str, db: DbDep) -> FactsOut:
 def add_fact(rid: str, body: UserFactIn, request: Request, db: DbDep) -> RewriteOut:
     _limit(request)
     return rewrite_facts.add_fact(db, _settings(request), rid, body)
+
+
+@router.post(
+    "/rewrites/{rid}/facts/suggest/context-preview",
+    response_model=FactContextPreviewOut,
+)
+def preview_fact_context(
+    rid: str, body: FactContextPreviewIn, request: Request, db: DbDep
+) -> FactContextPreviewOut:
+    _limit(request)
+    return rewrite_fact_suggestions.preview_context(
+        db, _settings(request), request.app.state.llm_keys, rid, body
+    )
+
+
+@router.post(
+    "/rewrites/{rid}/facts/suggest",
+    response_model=FactSuggestionOut,
+    response_model_exclude_defaults=True,
+)
+def suggest_fact(
+    rid: str, body: FactSuggestionIn, request: Request, db: DbDep
+) -> FactSuggestionOut:
+    _limit(request)
+    return rewrite_fact_suggestions.suggest(
+        db, _settings(request), request.app.state.llm_keys, rid, body
+    )
 
 
 @router.delete("/rewrites/{rid}/facts/{fid}", response_model=RewriteOut)

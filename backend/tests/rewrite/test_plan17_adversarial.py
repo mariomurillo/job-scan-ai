@@ -1,7 +1,7 @@
 """Plan 17f verifier: attacks on the 'nothing invented' and 'order preserved' commitments."""
 
 import pytest
-from p17_helpers import accept_all, generate, verify
+from p17_helpers import accept_all, generate, long_no_address, verify
 
 from app.rewrite.export.density import density_of
 from app.rewrite.render import render_text
@@ -111,7 +111,7 @@ def test_forged_c_location_change_without_item_does_not_leak() -> None:
 
 @pytest.mark.parametrize("after", ["6 pt", "Compact spacing (6 pt, 5 mm margins)", None, ""])
 def test_forged_density_never_compacts(after: str | None) -> None:
-    doc, model, job, loc, res = generate()
+    doc, model, job, loc, res = generate(long_no_address(10, 9))
     d = accept_all(res.draft)
     ch = next(c for c in d.changes if c.id == "c_density")
     ch.after = after
@@ -121,7 +121,7 @@ def test_forged_density_never_compacts(after: str | None) -> None:
 
 
 def test_forged_density_id_on_other_changes_and_item_ids() -> None:
-    doc, model, job, loc, res = generate()
+    doc, model, job, loc, res = generate(long_no_address(10, 9))
     d = accept_all(res.draft)
     ch = next(c for c in d.changes if c.id == "c_density")
     ch.item_ids = [d.items[0].id]

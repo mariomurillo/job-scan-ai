@@ -124,6 +124,7 @@ export interface UserFactIn {
   entry_ids: string[];
   statement?: string | null;
   attested: boolean;
+  expected_revision?: string;
 }
 export interface UserFact extends UserFactIn {
   id: string;
@@ -254,6 +255,7 @@ export interface Eligibility {
 }
 
 export interface RewriteOptions {
+  polish_user_facts: boolean;
   reorder_bullets: boolean;
   compose_summary: boolean;
   align_terms: boolean;

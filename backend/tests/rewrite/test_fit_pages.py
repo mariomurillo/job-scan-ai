@@ -1,6 +1,7 @@
 """Plan 17c2: compact density change, page target and honest statuses."""
 
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def test_fits_already_has_no_density() -> None:
 
 
 def test_density_only_then_accept_and_reject() -> None:
-    _, model, job, r = gen(long_resume(5, 8))
+    _, model, job, r = gen(long_resume(9, 10, filler=False))
     assert r.pages.estimated_before == 3 and r.pages.status == "fixed"
     assert r.pages.drop_change_ids == [] and r.pages.density_change_id == "c_density"
     ch = next(c for c in r.draft.changes if c.id == "c_density")
@@ -49,15 +50,21 @@ def test_density_only_then_accept_and_reject() -> None:
 
 
 def test_density_does_not_change_score_estimate() -> None:
-    _, model, job, r = gen(long_resume(5, 8))
+    _, model, job, r = gen(long_resume(9, 10, filler=False))
     a = render_text(decide(r.draft, "c_density", "accepted"), model, job, accepted_only=False)
     b = render_text(decide(r.draft, "c_density", "rejected"), model, job, accepted_only=False)
     assert a == b and rescore_text(a, job, set())[0] == rescore_text(b, job, set())[0]
 
 
 def test_density_plus_drops_when_still_too_long() -> None:
-    _, _, _, r = gen(long_resume(6, 10))
-    assert r.pages.estimated_after_all <= 2 and r.pages.density_change_id == "c_density"
+    text = re.sub(
+        r"Coordinated routine office logistics .*? busy periods (\w+)\.",
+        r"Maintained visitor records \1.",
+        long_resume(9, 12),
+    )
+    _, _, _, r = gen(text)
+    assert r.pages.estimated_after_all == 2 and r.pages.density_change_id == "c_density"
+    assert r.pages.drop_change_ids and r.length.drop_change_ids == []
     assert r.pages.status == "fixed"
 
 
@@ -71,7 +78,7 @@ def test_unfixable_keeps_every_entry() -> None:
 
 
 def test_forged_density_is_rejected_and_exports_normal() -> None:
-    _, model, job, r = gen(long_resume(5, 8))
+    _, model, job, r = gen(long_resume(9, 10, filler=False))
     d = decide(r.draft, "c_density", "accepted")
     next(c for c in d.changes if c.id == "c_density").after = "Tiny spacing (6 pt, 2 mm margins)"
     assert density_of(d) == "normal"
@@ -83,7 +90,7 @@ def test_forged_density_is_rejected_and_exports_normal() -> None:
 
 
 def test_export_normal_is_byte_identical_and_compact_differs() -> None:
-    _, model, job, r = gen(long_resume(5, 8))
+    _, model, job, r = gen(long_resume(9, 10, filler=False))
     base = enforce_draft(decide(r.draft, "c_density", "rejected"), model, job, complete=True)
     a = export_draft(base, model, "docx", "x").data
     b = export_draft(base, model, "docx", "x", "A4", density_of(base)).data
@@ -92,8 +99,8 @@ def test_export_normal_is_byte_identical_and_compact_differs() -> None:
     c = export_draft(acc, model, "docx", "x", "A4", density_of(acc)).data
     assert c != a
     d = docx.Document(io.BytesIO(c))
-    assert d.styles["Normal"].font.size.pt == 10.5
-    assert round(d.sections[0].left_margin.mm) == 15
+    assert d.styles["Normal"].font.size.pt == 10.0
+    assert d.sections[0].left_margin.mm == 12.7
     scan = parse_resume(c, "t.docx", None)
     assert scan.layout is not None
 

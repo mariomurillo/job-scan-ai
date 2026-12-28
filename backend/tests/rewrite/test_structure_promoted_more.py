@@ -8,6 +8,8 @@ from test_structure_promoted import CV_Z2
 
 from app.rewrite import build_resume_model
 from app.rewrite.builder import Builder
+from app.rewrite.check_structure import SECTION_RANK
+from app.rewrite.recency import chronological_entry_ids
 
 
 def test_builder_items_of_promoted_entry() -> None:
@@ -18,8 +20,10 @@ def test_builder_items_of_promoted_entry() -> None:
     items = b.items
     mine = [i for i in items if i.entry_id == "p1"]
     assert mine and all(i.section == "experience" for i in mine)
-    starts = [m.spans[i.sources[0]].start for i in items if i.sources]
-    assert starts == sorted(starts)
+    ranks = [SECTION_RANK[i.section] for i in items]
+    assert ranks == sorted(ranks)
+    seen_entries = list(dict.fromkeys(i.entry_id for i in items if i.entry_id))
+    assert seen_entries == chronological_entry_ids(m) == ["p1", "e1"]
 
 
 def test_build_is_deterministic() -> None:

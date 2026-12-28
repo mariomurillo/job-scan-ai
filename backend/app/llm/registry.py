@@ -83,7 +83,7 @@ _LIST: list[ProviderInfo] = [
     _remote(
         "gemini",
         "Google Gemini",
-        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
         "https://generativelanguage.googleapis.com",
         adapter="gemini",
         json_mode="native",
@@ -92,7 +92,7 @@ _LIST: list[ProviderInfo] = [
     _remote(
         "anthropic",
         "Anthropic Claude",
-        "claude-haiku-5-5",
+        "claude-haiku-4-5",
         "https://api.anthropic.com",
         adapter="anthropic",
         json_mode="native",
@@ -101,7 +101,7 @@ _LIST: list[ProviderInfo] = [
     _remote(
         "openai",
         "OpenAI",
-        "gpt-6-luna",
+        "gpt-4.1-mini",
         "https://api.openai.com/v1",
         adapter="openai",
         help_url="https://platform.openai.com/api-keys",

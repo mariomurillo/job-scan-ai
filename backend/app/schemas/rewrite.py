@@ -15,7 +15,9 @@ SpanKind = Literal[
     "entry_company",
     "entry_dates",
     "entry_location",
+    "entry_tech_stack",
     "bullet",
+    "skill_group_label",
     "skill_item",
     "education_line",
     "cert_line",
@@ -42,6 +44,7 @@ class ExperienceEntry(BaseModel):
     dates: SpanId | None = None
     location: SpanId | None = None
     bullets: list[SpanId] = Field(default_factory=list)
+    tech_stack: list[SpanId] = Field(default_factory=list)
     # Header text that could not be split into title/company (never guessed).
     other: list[SpanId] = Field(default_factory=list)
     # Job found under a non-standard heading (plan 19b); ids are p1, p2, ...
@@ -175,7 +178,9 @@ ItemRole = Literal[
     "entry_company",
     "entry_dates",
     "entry_location",
+    "entry_tech_stack",
     "bullet",
+    "skill_group_label",
     "skill",
     "education",
     "cert",
@@ -260,6 +265,7 @@ class UserFactIn(BaseModel):
     entry_ids: list[str] = Field(default_factory=list)
     statement: str | None = None
     attested: bool
+    expected_revision: str | None = None  # optimistic guard for a previously verified preview
 
 
 class UserFact(UserFactIn):

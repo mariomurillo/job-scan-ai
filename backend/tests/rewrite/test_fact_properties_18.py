@@ -61,9 +61,17 @@ def test_removing_all_facts_equals_no_facts() -> None:
 def test_redact_payload_never_has_facts() -> None:
     facts = _many()
     res = gen(facts)
-    blob = json.dumps(dataclasses.asdict(redact_for_llm(MODEL, res.draft, DOC)))
-    assert TF not in blob and JPA not in blob and "Ran AWS" not in blob
-    assert "query optimization" not in blob and "Hibernate" not in blob
+    blob_off = json.dumps(
+        dataclasses.asdict(redact_for_llm(MODEL, res.draft, DOC, polish_user_facts=False))
+    )
+    assert TF not in blob_off and JPA not in blob_off and "Ran AWS" not in blob_off
+    assert "query optimization" not in blob_off and "Hibernate" not in blob_off
+
+    pay_on = redact_for_llm(MODEL, res.draft, DOC, polish_user_facts=True)
+    items_blob = json.dumps([dataclasses.asdict(i) for i in pay_on.items])
+    assert "query optimization" not in items_blob and "Terraform" not in items_blob
+    assert "Orbit Systems" not in items_blob and "Lumen Works" not in items_blob
+    assert JPA in items_blob and "Ran AWS deployments" in items_blob
 
 
 def test_length_drops_never_target_user_items() -> None:

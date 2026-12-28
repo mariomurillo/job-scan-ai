@@ -11,13 +11,17 @@ from app.nlp import analyze_job, normalize_text
 from app.rewrite import build_resume_model
 from app.rewrite.checker import verify_draft
 from app.rewrite.engine import generate_draft
+from app.rewrite.recency import chronological_entry_ids
 from app.rewrite.render import render_text
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "golden"))
 from golden_support import case_ids, job_text, load_resume  # noqa: E402
 
-TEMPLATE = {"summary", "experience", "skills", "education", "certifications", "projects",
-            "experienced", "with", "and", "additional", "information", "-"}  # fmt: skip
+TEMPLATE = {
+    "summary", "professional", "experience", "skills", "technical", "education",
+    "certifications", "training", "awards", "projects", "experienced", "with", "and",
+    "core", "strengths", "in", "tech", "stack", "present", "additional", "information", "-",
+}  # fmt: skip
 
 
 @pytest.mark.parametrize("case", case_ids())
@@ -40,7 +44,7 @@ def test_golden_case(case: str) -> None:
     assert tokens(out) <= tokens(doc.text) | TEMPLATE | targets
     ents = [i.entry_id for i in res.draft.items if i.entry_id]
     firsts = [e for n, e in enumerate(ents) if n == 0 or ents[n - 1] != e]
-    assert firsts == [e.id for e in model.experience]
+    assert firsts == chronological_entry_ids(model)
     assert tokens(doc.text) - {"present"} <= tokens(out) | {
         t for t in tokens(doc.text) if len(t) < 2
     }

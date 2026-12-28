@@ -8,14 +8,23 @@ from app.llm.prompt import MAX_OUTPUT_TOKENS, SKILLS_SCHEMA
 
 class OllamaExtractor(BaseAdapter):
     def _request(
-        self, prompt: str, schema: dict[str, Any] | None = None
+        self,
+        prompt: str,
+        schema: dict[str, Any] | None = None,
+        *,
+        max_tokens: int | None = None,
+        system_prompt: str | None = None,
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
+        messages: list[dict[str, str]] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
         body: dict[str, Any] = {
             "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "stream": False,
             "format": schema or SKILLS_SCHEMA,
-            "options": {"num_predict": MAX_OUTPUT_TOKENS, "temperature": 0},
+            "options": {"num_predict": max_tokens or MAX_OUTPUT_TOKENS, "temperature": 0},
         }
         return f"{self.base_url}/api/chat", {}, body
 

@@ -21,10 +21,12 @@ const llm = (over: Partial<typeof sampleEligibility.llm>) => ({
 });
 
 describe("AI wording option", () => {
-  it("local provider: unchecked by default, no consent box, sends use_llm true when checked", async () => {
+  it("local provider: checked by default, no consent box, toggleable, sends use_llm true", async () => {
     let body: { use_llm?: boolean } = {};
     server.use(
-      http.get(`${B}/scans/:id/rewrite/eligibility`, () => Response.json(llm({ provider: "ollama", resume_consent: true }))),
+      http.get(`${B}/scans/:id/rewrite/eligibility`, () =>
+        Response.json(llm({ provider: "ollama", is_remote: false, resume_consent: false })),
+      ),
       http.post(`${B}/scans/:id/rewrite`, async ({ request }) => {
         body = (await request.json()) as { use_llm?: boolean };
         return Response.json(sampleRewrite(), { status: 201 });
@@ -32,16 +34,48 @@ describe("AI wording option", () => {
     );
     renderRewrite("/scans/scan-1/rewrite");
     const box = await screen.findByLabelText(/Improve the wording with AI/);
-    expect(box).not.toBeChecked();
-    await userEvent.click(box);
+    expect(box).toBeChecked();
     expect(screen.getByText(/stays on this computer/)).toBeInTheDocument();
     expect(screen.queryByText(/I allow sending/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Generate" })).toBeEnabled();
+
+    await userEvent.click(box);
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+
     await userEvent.click(screen.getByRole("button", { name: "Generate" }));
     await screen.findByText("Review your improved CV");
     expect(body.use_llm).toBe(true);
   });
 
-  it("remote provider: shows what is sent, blocks Generate until the resume consent is given", async () => {
+  it("consented remote provider: checked by default, Generate enabled, user can toggle off", async () => {
+    let body: { use_llm?: boolean } = {};
+    server.use(
+      http.get(`${B}/scans/:id/rewrite/eligibility`, () =>
+        Response.json(
+          llm({ provider: "openrouter", is_remote: true, resume_consent: true, needs_resume_consent: false }),
+        ),
+      ),
+      http.post(`${B}/scans/:id/rewrite`, async ({ request }) => {
+        body = (await request.json()) as { use_llm?: boolean };
+        return Response.json(sampleRewrite(), { status: 201 });
+      }),
+    );
+    renderRewrite("/scans/scan-1/rewrite");
+    const box = await screen.findByLabelText(/Improve the wording with AI/);
+    expect(box).toBeChecked();
+    expect(screen.getByRole("button", { name: "Generate" })).toBeEnabled();
+    expect(screen.getByText(/bullet statements you added/)).toBeInTheDocument();
+
+    await userEvent.click(box);
+    expect(box).not.toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await screen.findByText("Review your improved CV");
+    expect(body.use_llm).toBe(false);
+  });
+
+  it("unconsented remote provider: unchecked by default, shows what is sent, blocks Generate until consent is given", async () => {
     let consent = false;
     server.use(
       http.get(`${B}/scans/:id/rewrite/eligibility`, () =>
@@ -55,8 +89,13 @@ describe("AI wording option", () => {
       }),
     );
     renderRewrite("/scans/scan-1/rewrite");
-    await userEvent.click(await screen.findByLabelText(/Improve the wording with AI/));
+    const box = await screen.findByLabelText(/Improve the wording with AI/);
+    expect(box).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Generate" })).toBeEnabled();
+
+    await userEvent.click(box);
     expect(screen.getByText(/never sent/)).toBeInTheDocument();
+    expect(screen.getByText(/bullet statements you added/)).toBeInTheDocument();
     expect(screen.getByText(/local model available \(ollama\)/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
     await userEvent.click(screen.getByLabelText(/I allow sending the text of my resume/));

@@ -3,8 +3,11 @@
 
 from app.nlp.implications import get_implications
 from app.parsing import parse_resume
+from app.parsing.sections import _classify
 from app.rewrite import build_resume_model
-from app.schemas import DraftItem, JobAnalysis, ResumeDraft, ResumeModel
+from app.rewrite.check_structure import SECTION_RANK
+from app.rewrite.recency import chronological_entry_ids
+from app.schemas import DraftItem, JobAnalysis, ResumeDraft, ResumeModel, SourceSpan
 from app.schemas.job import JobSkill
 
 RESUME = """Alex Sample
@@ -32,11 +35,29 @@ Tools: Docker, Kubernetes, Git, Spring Boot
 ROLE = {
     "name": "name", "headline": "headline", "contact": "contact", "summary_sentence": "summary",
     "entry_title": "entry_title", "entry_company": "entry_company", "entry_dates": "entry_dates",
-    "entry_location": "entry_location", "bullet": "bullet", "skill_item": "skill",
+    "entry_location": "entry_location", "entry_tech_stack": "entry_tech_stack", "bullet": "bullet",
+    "skill_group_label": "skill_group_label", "skill_item": "skill",
     "education_line": "education", "cert_line": "cert", "project_line": "project",
     "other_line": "other", "heading": "heading",
 }  # fmt: skip
-SECTION = {"summary_sentence": "summary", "bullet": "experience", "skill_item": "skills"}
+SECTION = {
+    "name": "contact",
+    "headline": "contact",
+    "contact": "contact",
+    "summary_sentence": "summary",
+    "skill_group_label": "skills",
+    "skill_item": "skills",
+    "entry_title": "experience",
+    "entry_company": "experience",
+    "entry_dates": "experience",
+    "entry_location": "experience",
+    "entry_tech_stack": "experience",
+    "bullet": "experience",
+    "project_line": "projects",
+    "education_line": "education",
+    "cert_line": "certifications",
+    "other_line": "other",
+}
 
 
 def make_model(text: str = RESUME) -> ResumeModel:
@@ -51,13 +72,80 @@ def job(*canonicals: str) -> JobAnalysis:
     return JobAnalysis(text="", skills=sk)
 
 
+def _span_sections(model: ResumeModel) -> dict[str, str]:
+    by_id: dict[str, str] = {}
+    for sid in model.header:
+        by_id[sid] = "contact"
+    for sid in model.summary:
+        by_id[sid] = "summary"
+    for sid in model.skills:
+        by_id[sid] = "skills"
+    for sid in model.projects:
+        by_id[sid] = "projects"
+    for sid in model.education:
+        by_id[sid] = "education"
+    for sid in model.certifications:
+        by_id[sid] = "certifications"
+    for _, sids in model.other:
+        for sid in sids:
+            by_id[sid] = "other"
+    for sid in model.unassigned:
+        by_id[sid] = "other"
+    for e in model.experience:
+        for sid in (e.title, e.company, e.dates, e.location, *e.bullets, *e.tech_stack, *e.other):
+            if sid:
+                by_id[sid] = "experience"
+    sec_by_idx: dict[int, str] = {}
+    for sp in sorted(model.spans.values(), key=lambda s: s.start):
+        if sp.kind != "heading" and sp.id not in model.section_overrides:
+            sec_by_idx.setdefault(sp.section_index, by_id.get(sp.id, SECTION.get(sp.kind, "other")))
+    out: dict[str, str] = {}
+    for sid, sp in model.spans.items():
+        if sid in model.section_overrides:
+            out[sid] = model.section_overrides[sid]
+        elif sid in by_id:
+            out[sid] = by_id[sid]
+        elif sp.entry_id is not None:
+            out[sid] = "experience"
+        elif sp.kind == "heading":
+            out[sid] = sec_by_idx.get(sp.section_index) or _classify(sp.text, True) or "other"
+        else:
+            out[sid] = SECTION.get(sp.kind, "other")
+    return out
+
+
 def faithful(model: ResumeModel) -> ResumeDraft:
-    """Every source span copied with `keep`, in source order."""
+    """Every source span copied with `keep`, ordered by canonical ATS section & entry recency."""
+    sec_of = _span_sections(model)
+    lost = set(model.unassigned)
+    entry_rank = {eid: idx for idx, eid in enumerate(chronological_entry_ids(model))}
+    role_order = {
+        "entry_title": 0,
+        "entry_company": 1,
+        "entry_location": 2,
+        "entry_dates": 3,
+        "other_line": 4,
+        "bullet": 5,
+        "entry_tech_stack": 6,
+    }
+
+    def _sort_key(sp: SourceSpan) -> tuple[int, int, int, int]:
+        sec = sec_of[sp.id]
+        s_rank = SECTION_RANK.get(sec, len(SECTION_RANK))
+        if sec == "experience":
+            if sp.kind == "heading":
+                return (s_rank, -1, 0, sp.start)
+            e_rank = entry_rank.get(sp.entry_id or "", len(entry_rank))
+            return (s_rank, e_rank, role_order.get(sp.kind, 5), sp.start)
+        if sec == "other":
+            return (s_rank, 1 if sp.id in lost else 0, sp.section_index, sp.start)
+        return (s_rank, 0 if sp.kind == "heading" else 1, sp.section_index, sp.start)
+
     items = []
-    for n, sp in enumerate(sorted(model.spans.values(), key=lambda s: s.start)):
+    for n, sp in enumerate(sorted(model.spans.values(), key=_sort_key)):
         items.append(
             DraftItem(
-                id=f"d{n}", section=SECTION.get(sp.kind, "other"), entry_id=sp.entry_id,
+                id=f"d{n}", section=sec_of[sp.id], entry_id=sp.entry_id,
                 role=ROLE[sp.kind], text=sp.text, sources=[sp.id], op="keep",
                 decision="accepted", reason="Copied from your resume.",
             )

@@ -1,5 +1,6 @@
 import hashlib
 import io
+import logging
 import uuid
 import zipfile
 from datetime import UTC, datetime
@@ -14,6 +15,8 @@ from app.db.models import Resume
 from app.errors import AppError, ParseError
 from app.parsing import parse_resume
 from app.schemas import ParsedDocument
+
+logger = logging.getLogger("resumatch.resume")
 
 MIN_RESUME_TEXT_CHARS = 200
 
@@ -120,6 +123,7 @@ def create_resume(
         else:
             parsed = parse_resume(None, None, text)
     except ParseError as exc:
+        logger.warning("event=resume_parse operation=resume stage=parse outcome=failed")
         if exc.field is None:
             exc.field = "resume_file" if has_file else "resume_text"
         raise

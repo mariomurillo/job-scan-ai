@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCreateRewrite, useRewriteEligibility, useScanRewrites } from "../../api/rewriteHooks";
 import type { RewriteOptions } from "../../api/rewriteTypes";
@@ -10,6 +10,7 @@ import { strings } from "../../strings";
 import { rewriteError } from "./errors";
 import ResumeConsentBox from "./ResumeConsentBox";
 import TrustBlocker from "./TrustBlocker";
+import layout from "./DialogLayout.module.css";
 
 const DEFAULTS: Partial<RewriteOptions> = {
   reorder_bullets: true,
@@ -27,6 +28,15 @@ export default function StartPanel({ scanId }: { scanId: string }) {
   const create = useCreateRewrite(scanId);
   const [opts, setOpts] = useState<Partial<RewriteOptions>>(DEFAULTS);
   const [useAi, setUseAi] = useState(false);
+  const didInitAi = useRef(false);
+  useEffect(() => {
+    const llm = elig.data?.llm;
+    if (!llm || didInitAi.current) return;
+    didInitAi.current = true;
+    if (llm.available && (!llm.is_remote || llm.resume_consent)) {
+      setUseAi(true);
+    }
+  }, [elig.data]);
   const toggle = (k: keyof RewriteOptions) => setOpts((o) => ({ ...o, [k]: !o[k] }));
 
   if (elig.isLoading) return <Spinner label={t.checking} />;
@@ -45,7 +55,7 @@ export default function StartPanel({ scanId }: { scanId: string }) {
     </label>
   );
   return (
-    <div style={{ display: "grid", gap: "var(--space-4)" }}>
+    <div className={layout.startPanel} style={{ display: "grid", gap: "var(--space-4)" }}>
       <Card title={t.startTitle}>
         <p>{t.promise}</p>
         <fieldset style={{ border: 0, padding: 0 }}>
@@ -79,7 +89,7 @@ export default function StartPanel({ scanId }: { scanId: string }) {
           </fieldset>
         )}
         {create.error && <ErrorBanner message={rewriteError(create.error)} />}
-        <div style={{ marginTop: 12 }}>
+        <div className={layout.startActions}>
           <Button variant="primary" busy={create.isPending} disabled={needConsent} onClick={go}>
             {create.isPending ? t.generating : t.generate}
           </Button>

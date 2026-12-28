@@ -38,7 +38,7 @@ def set_location(db: Session, settings: Settings, rid: str, body: UserLocationIn
                 "location_rejected", "This location did not pass verification.", 422
             ) from exc
         raise
-    logger.info("rewrite_id=%s location set", rid)
+    logger.info("event=location_set operation=rewrite outcome=success")
     return out
 
 
@@ -49,5 +49,5 @@ def delete_location(db: Session, settings: Settings, rid: str) -> RewriteOut:
     if ld.location is None:
         raise AppError("not_found", "Location not found.", 404)
     out = svc.rebuild(db, settings, row, ld.facts, None)
-    logger.info("rewrite_id=%s location deleted", rid)
+    logger.info("event=location_deleted operation=rewrite outcome=success")
     return out

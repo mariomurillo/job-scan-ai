@@ -1,8 +1,10 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from hypothesis import settings as hypothesis_settings
 
 from app.main import create_app
 
@@ -16,6 +18,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "perf: performance tests (run with --perf)")
+    hypothesis_settings.register_profile("ci_pr", max_examples=25, deadline=None)
+    _profile = os.environ.get("HYPOTHESIS_PROFILE", "").strip()
+    if _profile and _profile != "default":
+        hypothesis_settings.load_profile(_profile)
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

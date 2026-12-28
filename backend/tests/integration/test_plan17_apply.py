@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(not pdf_available(), reason="reportlab not insta
 
 
 def _pdf() -> bytes:
-    doc, model, job = prepare(long_no_address())
+    doc, model, job = prepare(long_no_address(10, 9))
     d = verify(faithful(model), model, job, None)
     return to_pdf(build_layout(d, model), "A4", "normal")
 
@@ -35,7 +35,7 @@ def test_user_journey_generate_locate_accept_export_apply(tmp_path: Path) -> Non
     s = c.post(f"{P}/scans", json={"resume_id": r.json()["id"], "job_text": JD})
     sid = s.json()["id"]
     assert _check(c, sid, "searchability.contact_address")["status"] == "warn"
-    assert _check(c, sid, "formatting.page_count")["status"] == "warn"
+    assert _check(c, sid, "formatting.page_count")["status"] == "fail"
     rw = create(c, sid)
     by = {i["check_id"]: i for i in rw["report_items"]}
     assert by["searchability.contact_address"]["status"] == "needs_input"
