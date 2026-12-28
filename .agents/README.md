@@ -15,7 +15,7 @@ Punto de entrada para agentes de ingeniería. Mantiene contexto por capas (L0–
 | Docs | `docs/` | Guías de usuario y referencia (LLM, CV, implicaciones, calibración). |
 | Planes | `plans/active/` y [plans/archive/INDEX.md](plans/archive/INDEX.md) | Planes activos e históricos cerrados. |
 | Histórico | [history/INDEX.md](history/INDEX.md) | Specs, bitácoras e investigación archivada. |
-| Skills | `skills/` | `project-context`, `create-project-spec`, `archive-spec`, `docker-rebuild-after-changes`, `subagent-two-turn-limit`. |
+| Skills | `skills/` | `project-context`, `create-project-spec`, `archive-spec`, `ci-pipeline-verification`, `docker-rebuild-after-changes`, `subagent-two-turn-limit`. |
 
 ## Reglas permanentes para agentes
 1. **Los contratos mandan**: en conflicto entre planes antiguos y specs/decisiones, prevalecen `docs/specs/01–03` y `decisions/`.

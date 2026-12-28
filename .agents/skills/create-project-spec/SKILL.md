@@ -5,10 +5,26 @@ description: Create a project specification or its companion progress log under 
 
 # Create Project Spec
 
-When creating a project specification, save it in `.agents/specs/`, using a descriptive filename such as `<topic>-spec.md`. Keep any companion progress log there as `<topic>-progress.md`. Do not place project specs in the repository's `docs/` directory. Respect an explicit user instruction choosing another location.
+Save project specifications in `.agents/specs/<topic>-spec.md` and companion progress logs as `<topic>-progress.md` (never in `docs/`, unless explicitly requested by the user). Check existing contracts and decisions first so the proposal does not contradict them; identify it as `status: proposed` until implemented.
 
-Check existing specifications and decisions before writing so the new spec does not contradict binding contracts. Identify it as a proposal until implemented; do not overwrite the existing numbered contracts without an explicit reason.
+## Declarative CI verification contract
 
-Once a specification is implemented or superseded, use `archive-spec` to move it and any companion progress log into `.agents/history/specs/` and update references. After changes, follow `project-context` to rebuild and check the context index.
+Every new spec must declare how CI/CD validates it so agents delegate checks to `ci-pipeline-verification`:
 
-If `.agents/` is not writable, report the restriction and request the required access; do not silently substitute another permanent location. A temporary draft outside `.agents/` is acceptable while obtaining access, but is not the final spec.
+1. **YAML frontmatter:**
+   ```yaml
+   ---
+   status: proposed            # proposed | active | archived | superseded
+   created: YYYY-MM-DD
+   scope: backend              # docs | backend | frontend | fullstack
+   ci_pipelines: [backend]     # docs | fast | backend | frontend | docker-smoke | e2e | fullstack-docker
+   ci_test_targets: []         # optional targeted test paths
+   requires_docker_smoke: false
+   ---
+   ```
+2. **Split acceptance vs verification:** list observable behavioral acceptance criteria separately from an automated verification table (`Criterion | Pipeline | Job / Target | automated | manual_only`). Avoid imperative test/Docker log loops in prose.
+3. **Compact evidence:** record only `ref` (SHA / CI `run_id` / URL), `mode`, date, and step pass/fail summary — never paste raw logs.
+
+## Lifecycle & permissions
+
+Once implemented or superseded, use `archive-spec` to move files to `.agents/history/specs/` and update references. After changes, follow `project-context` to rebuild and check the context index. If `.agents/` is not writable, report the restriction and request access rather than silently choosing another permanent path.

@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: archived
 created: 2026-12-27
+archived_at: 2026-12-27
 scope: fullstack
 ci_pipelines:
   - docs
@@ -15,14 +16,14 @@ requires_docker_smoke: true
 
 # Especificación: Automatización CI/CD de verificaciones y skill `ci-pipeline-verification`
 
-**Estado:** propuesta (2026-12-27).
+**Estado:** implementada y archivada (2026-12-27, PR #2, `ref=d758b49`, GitHub Actions run `52199285156` — 8/8 checks PASS).
 
 ## 1. Problema y motivación
 
 Actualmente, al implementar especificaciones como [logging-observability-spec.md](../history/specs/logging-observability-spec.md), los agentes y subagentes AI ejecutan directamente en sus turnos:
 
 1. **Suites de pruebas, linters y cobertura ad-hoc** (`pytest`, `ruff`, `mypy`, `vitest`, `eslint`, `tsc`), ingiriendo salidas extensas en el contexto en cada iteración de corrección.
-2. **Reconstrucciones Docker y verificación manual** descritas en [docker-rebuild-after-changes/SKILL.md](../skills/docker-rebuild-after-changes/SKILL.md) (`lsof -i :8000`, `docker compose up -d --build --force-recreate`, `docker compose ps`, `curl` a `:8000/api/v1/health` y `:5173`, `docker compose logs --tail=50`), lo que consume tokens en logs de build/arranque y falla cuando el sandbox del agente no tiene acceso al daemon de Docker.
+2. **Reconstrucciones Docker y verificación manual** descritas en [docker-rebuild-after-changes/SKILL.md](../../skills/docker-rebuild-after-changes/SKILL.md) (`lsof -i :8000`, `docker compose up -d --build --force-recreate`, `docker compose ps`, `curl` a `:8000/api/v1/health` y `:5173`, `docker compose logs --tail=50`), lo que consume tokens en logs de build/arranque y falla cuando el sandbox del agente no tiene acceso al daemon de Docker.
 3. **Verificación heterogénea por deriva entre `Makefile`, `scripts/ci.sh` y `scripts/smoke.sh`**:
    - `make lint` omite `ruff format --check .`; `scripts/ci.sh` omite `scripts/check_implications.py` (`check-data`) y relaja `build_context_index.py` a `--warn-only` (mientras `make check-context` es estricto).
    - `Makefile` usa `npm run test:coverage` y `scripts/ci.sh` usa `npm test -- --coverage`.

@@ -1,47 +1,29 @@
 ---
 name: docker-rebuild-after-changes
-description: Rebuild and verify the Docker Compose stack after runtime-affecting changes; coordinate one rebuild for the completed task, owned by its coordinator or one delegate.
+description: Refresh the live local Docker Compose stack after runtime-affecting changes via scripts/verify-stack.sh --rebuild; delegate spec/CI Docker verification to ci-pipeline-verification.
 ---
 
 # Docker Rebuild After Changes
 
-Ensure the running Docker Compose stack reflects the latest implemented changes. The task coordinator owns this workflow after all applicable changes are complete, or may delegate it to one agent. Do not trigger duplicate rebuilds for separate contributions to the same task.
+Ensure the user's **live local** Docker Compose stack (`:8000` / `:5173`) reflects the latest implemented changes. For spec verification, smoke tests, or CI validation, use `ci-pipeline-verification` (`--pipeline docker-smoke` or `fullstack-docker`) instead of rebuilding manually.
+
+The task coordinator owns this workflow after all applicable changes are complete, or may delegate it to one agent. Do not trigger duplicate rebuilds for separate contributions to the same task.
 
 ## When to run
 
-Run this workflow after finishing any backend (`backend/`) or frontend (`frontend/`) code, configuration, dependency, or Dockerfile/compose change. Skip only for pure read-only queries or docs-only edits that do not affect runtime.
+Run this workflow only when the user needs the running local Docker Compose stack refreshed after backend (`backend/`), frontend (`frontend/`), configuration, dependency, or Dockerfile/compose changes. Skip for pure read-only queries, docs-only edits, or when verification is handled solely by CI (`ci-pipeline-verification --mode remote`).
 
-## Procedure
+## Procedure (1 command)
 
-1. **Check for port conflicts (if needed)**:
-   - Check whether port 8000 is already bound by a native process (e.g., `lsof -i :8000`) and stop any native `uvicorn` process competing with Docker on port 8000, as directed by `context.md`. Do this only when the task permissions authorize stopping that process; otherwise report the conflict to the coordinator.
+Delegate all port checks, lockfile deduplication, BuildKit rebuild, health checks (`:8000/api/v1/health` and `:5173`), and compact log capture to `scripts/verify-stack.sh`:
 
-2. **Rebuild and recreate the stack** from the repository root, if permitted:
-   ```bash
-   docker compose up -d --build --force-recreate
-   ```
+```bash
+bash scripts/verify-stack.sh --rebuild
+```
 
-3. **Verify services are healthy**:
-   - Check container status:
-     ```bash
-     docker compose ps
-     ```
-   - Verify backend health (expects `{"status":"ok",...}`):
-     ```bash
-     curl -fsS http://127.0.0.1:8000/api/v1/health
-     ```
-   - Verify frontend responds (expects HTTP 200):
-     ```bash
-     curl -fsSI http://127.0.0.1:5173
-     ```
-
-4. **Troubleshoot failures**:
-   - If a container fails to start or fails health verification, inspect logs:
-     ```bash
-     docker compose logs --tail=50 backend frontend
-     ```
-   - Report or fix the issue before finishing, within the task's permissions.
+- If exit code `2` reports a native `uvicorn` process holding port 8000 and task permissions authorize stopping it, re-run with `--kill-uvicorn`.
+- Full build/container logs are saved to `.ci-logs/stack-rebuild-<run>.log` (gitignored). Do not run raw `docker compose up --build` or `docker compose logs` manually unless the compact failure digest lacks the root cause.
 
 ## Reporting
 
-Report whether the Docker containers were rebuilt with `docker compose up -d --build --force-recreate` and whether health checks passed. If permissions, unavailable tooling, or a conflict prevented the operation, state that specific blocker instead of claiming completion.
+Report the compact status line from `scripts/verify-stack.sh --rebuild` (pass/fail, duration, health status). If permissions, unavailable Docker tooling (exit code `2`), or a port conflict prevented the rebuild, state that specific blocker instead of claiming completion.

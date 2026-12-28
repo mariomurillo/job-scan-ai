@@ -11,7 +11,7 @@ Use this workflow when a specification is completed or superseded and should lea
 
 If a user closes a spec with outstanding work or verification, first create a follow-up spec in `.agents/specs/` listing the remaining items and checks, and link both specs. Record actual status; closure does not imply those checks passed. Do not create an empty follow-up.
 
-1. **Verify completion.** Confirm implementation, checks, and deploy are complete, or transfer outstanding work to a follow-up as above. Distill any still-living contract or decision into `.agents/docs/specs/01..03-*.md` (or `.agents/decisions/`) first.
+1. **Verify completion.** Confirm implementation, checks, and deploy are complete (a passing `ci-pipeline-verification` ref — `run_id`/SHA/date — suffices), or transfer remaining items to a follow-up. Distill living contracts into `.agents/docs/specs/01..03-*.md` or `.agents/decisions/` first.
 2. **Move files.** Move the spec and any companion `*-progress.md` into `.agents/history/specs/` (or `.agents/history/research/` for historical research).
 3. **Update frontmatter.** Add or update YAML frontmatter on each moved file:
    ```yaml
