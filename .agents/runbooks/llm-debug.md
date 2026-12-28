@@ -29,7 +29,7 @@ Guía rápida para diagnosticar fallos en la extracción de skills opcional con 
 
 ## 5. Logs de diagnóstico
 
-Consultar `docker compose logs --tail=200 backend`. Cada evento de petición incluye `request_id`, también presente en `X-Request-ID`; buscar ese valor para correlacionar sus eventos internos. Se registran plantillas de ruta y no valores de parámetros o búsquedas. Los health checks exitosos no generan eventos de petición.
+Consultar `docker compose logs --tail=200 backend`. Cada evento HTTP de aplicación incluye `request_id`, también presente en `X-Request-ID`; buscar ese valor para correlacionar los eventos de aplicación de la misma petición. Los logs de dependencias no garantizan esta correlación. Se registran plantillas de ruta y no valores de parámetros o búsquedas. Los health checks exitosos no generan eventos de petición.
 
 - `resumatch.scan`: `scan_llm` indica etapa, resultado, categoría y fallback; `scan_completed` resume el escaneo.
 - `resumatch.llm.usage`: `llm_usage` indica contadores agregados de tokens y caché; `llm_request` muestra duración en DEBUG.
@@ -37,5 +37,7 @@ Consultar `docker compose logs --tail=200 backend`. Cada evento de petición inc
 - `resumatch.rewrite` y `resumatch.rewrite.suggestions`: resultado de rewrite, verificaciones y sugerencias sin contenido del usuario.
 
 INFO es el nivel predeterminado. Para investigar, configurar `RESUMATCH_LOG_LEVEL=DEBUG` en el entorno del backend y recrear o reiniciar el servicio para que tome el cambio; volver a INFO después. DEBUG no habilita registro de prompts, respuestas, CV, hechos, claves, URLs ni trazas de excepciones. Los niveles admitidos son DEBUG, INFO, WARNING, ERROR y CRITICAL; un valor inválido usa INFO.
+
+Las excepciones inesperadas se registran sin su mensaje ni traceback; el evento HTTP solo indica el fallo general. El access log de Uvicorn está deshabilitado y los loggers de httpx, httpcore y urllib3 se limitan a WARNING, pero el contenido de otras dependencias o handlers externos no está garantizado.
 
 La aplicación emite logs al flujo estándar del contenedor y no configura archivos propios; la retención y rotación dependen del driver y de la configuración Docker del host. No se envía telemetría.

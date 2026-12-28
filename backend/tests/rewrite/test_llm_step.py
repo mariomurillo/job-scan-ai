@@ -1,8 +1,10 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from llm_helpers import FakeCompleter, edits, go, keep_bullet, setup
 
+import app.rewrite.llm_step as llm_step
 from app.llm.errors import ProviderError
 from app.rewrite.check_facts import check_facts, source_view_from_text
 from app.rewrite.enforce import enforce_draft
@@ -122,3 +124,33 @@ def test_summary_years_allowance_applies_only_to_the_years_claim() -> None:
         assert any(
             v.code == "new_number" for v in check_facts("d1", text, src, extra_stems=GLUE_STEMS)
         )
+
+
+def test_invalid_skill_categorization_response_logs_fallback(monkeypatch, caplog) -> None:
+    doc, model, job, res = setup()
+    monkeypatch.setattr(
+        llm_step,
+        "skill_groups",
+        lambda items: [SimpleNamespace(is_spoken=False, label_idx=None, skill_indices=[0] * 11)],
+    )
+
+    monkeypatch.setattr(llm_step, "redact_text", lambda text, *args: text)
+    monkeypatch.setattr(llm_step, "build_skill_groups_prompt", lambda *args, **kwargs: "prompt")
+    out = llm_step.LlmOutcome(result=res)
+    llm_step._apply_skill_categorization(
+        out,
+        doc,
+        model,
+        job,
+        FakeCompleter("not valid JSON"),
+        set(),
+        [],
+        False,
+        None,
+        prior_call_ran=False,
+    )
+
+    assert (
+        "event=rewrite_llm_stage operation=rewrite stage=skill_categorization "
+        "outcome=fallback reason=invalid_response"
+    ) in caplog.text

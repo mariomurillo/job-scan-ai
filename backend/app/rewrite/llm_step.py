@@ -734,6 +734,10 @@ def _apply_skill_categorization(
         return
 
     if parsed is None:
+        logger.warning(
+            "event=rewrite_llm_stage operation=rewrite stage=skill_categorization "
+            "outcome=fallback reason=invalid_response"
+        )
         return
 
     built = _build_categorized_skills_draft(draft, parsed)
