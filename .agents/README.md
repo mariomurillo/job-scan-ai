@@ -27,3 +27,5 @@ Punto de entrada para agentes de ingeniería. Mantiene contexto por capas (L0–
 ## Uso de skills
 
 Consulta el catálogo y lee los skills pertinentes antes de usarlos. Estar en el catálogo no implica uso. Al delegar, transmite las reglas aplicables y respeta los permisos.
+
+Coordinación: [agent-efficiency](skills/agent-efficiency/SKILL.md).
