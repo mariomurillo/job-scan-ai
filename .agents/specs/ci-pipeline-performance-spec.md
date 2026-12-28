@@ -41,7 +41,7 @@ Tras habilitar [ci.yml](../../.github/workflows/ci.yml) en el PR #1 (con `dorny/
 - **Merges a `main` siempre completos:** `push` a `main` sigue ejecutando todos los jobs y la batería completa de pruebas (incluyendo `max_examples` completo de Hypothesis y cobertura).
 - **Sin debilitar garantías de calidad:** no se eliminan tests ni se bajan umbrales de `scripts/check_backend_coverage.py` ni de Vitest (`lines: 75`).
 - **Offline-first local intacto:** las optimizaciones de CI (`uv`, sharding, `COVERAGE_CORE=sysmon`, perfil Hypothesis) no rompen `make test`, `make e2e` ni la ejecución local con `backend/.venv`.
-- **Compatibilidad con [ci-cd-verification-pipeline-spec.md](ci-cd-verification-pipeline-spec.md):** esta especificación complementa el flujo de verificación CI/CD optimizando la duración de los jobs en `.github/workflows/ci.yml`.
+- **Compatibilidad con [ci-cd-verification-pipeline-spec.md](../history/specs/ci-cd-verification-pipeline-spec.md):** esta especificación complementa el flujo de verificación CI/CD optimizando la duración de los jobs en `.github/workflows/ci.yml`.
 
 ---
 
