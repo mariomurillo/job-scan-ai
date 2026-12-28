@@ -1,0 +1,11 @@
+# Isolated Compose override for CI and local smoke verification.
+# Protects host ./data/jobscan.db, avoids uid 1000 bind-mount permission errors,
+# and neutralizes host .env secrets.
+services:
+  backend:
+    volumes: !override
+      - ci_data:/data
+    env_file: !override []
+
+volumes:
+  ci_data:

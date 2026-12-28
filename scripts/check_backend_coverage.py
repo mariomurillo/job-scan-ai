@@ -16,7 +16,8 @@ def pct(files: dict[str, dict]) -> float:
 
 
 def main() -> int:
-    files = json.loads(DATA.read_text())["files"]
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA
+    files = json.loads(path.read_text())["files"]
     ok = True
     total = pct(files)
     print(f"app global: {total:.1f}% (min {GLOBAL_MIN})")
