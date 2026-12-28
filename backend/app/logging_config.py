@@ -6,6 +6,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -65,6 +66,19 @@ _installed = False
 _request_id: ContextVar[str | None] = ContextVar("resumatch_request_id", default=None)
 
 
+class UTCFormatter(logging.Formatter):
+    """Format timestamps in UTC regardless of the host's local timezone."""
+
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        if datefmt:
+            return datetime.fromtimestamp(record.created, UTC).strftime(datefmt)
+        return (
+            datetime.fromtimestamp(record.created, UTC)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
+
+
 def current_request_id() -> str | None:
     return _request_id.get()
 
@@ -82,7 +96,11 @@ def install_redaction(secrets: Callable[[], frozenset[str]] | None = None) -> No
         rec = old(*a, **k)
         _filter.filter(rec)
         request_id = current_request_id()
-        if request_id and (rec.name.startswith("resumatch") or rec.name.startswith("app.")):
+        if (
+            request_id
+            and (rec.name.startswith("resumatch") or rec.name.startswith("app."))
+            and "request_id=" not in rec.getMessage()
+        ):
             rec.msg = f"{rec.getMessage()} request_id={request_id}"
             rec.args = None
         return rec
@@ -100,7 +118,13 @@ def configure_logging(level: str) -> None:
     logging.basicConfig(
         level=numeric,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S%z",
     )
+    # basicConfig only configures the root logger once; update existing handlers too.
+    for handler in logging.getLogger().handlers:
+        handler.setFormatter(
+            UTCFormatter("%(asctime)s %(levelname)s %(name)s %(message)s", "%Y-%m-%dT%H:%M:%S%z")
+        )
     logger.setLevel(numeric)
     # The application middleware emits the sole HTTP summary and never includes query data.
     logging.getLogger("uvicorn.access").disabled = True
@@ -133,6 +157,14 @@ def register_request_logging(app: FastAPI) -> None:
             duration_ms = (time.perf_counter() - start) * 1000
             route = request.scope.get("route")
             route_path = getattr(route, "path", None) or "unknown"
+            # Only emit a registered route template, never a raw request path.
+            if route_path != "unknown" and (
+                not route_path.startswith("/")
+                or "?" in route_path
+                or "#" in route_path
+                or re.search(r"[^a-zA-Z0-9_./{}:-]", route_path)
+            ):
+                route_path = "unknown"
             # FastAPI may retain the nested router path without its fixed API prefix.
             if route_path != "unknown" and request.url.path.startswith("/api/v1/"):
                 if not route_path.startswith("/api/v1/"):
@@ -146,7 +178,7 @@ def register_request_logging(app: FastAPI) -> None:
                     level,
                     "event=http_request operation=http stage=complete outcome=%s "
                     "method=%s route=%s status=%d duration_ms=%.1f",
-                    "error" if status >= 500 else "success",
+                    "error" if status >= 500 else ("rejected" if status >= 400 else "success"),
                     method,
                     route_path,
                     status,

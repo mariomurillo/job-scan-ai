@@ -16,9 +16,8 @@ from app.config import Settings
 from app.db.models import LlmJdCache, Resume, Scan
 from app.errors import AppError
 from app.llm import get_extractor
-from app.llm._common import usage_logger
 from app.llm.base import ExtractedSkill, SkillExtractor
-from app.llm.errors import ProviderError, budget_for
+from app.llm.errors import MESSAGES, ProviderError, budget_for
 from app.llm.keys import KeyStore
 from app.llm.merge import merge_llm_skills
 from app.llm.prompt import PROMPT_VERSION
@@ -137,11 +136,7 @@ def _extract_llm(
         cached = db.get(LlmJdCache, cache_key)
         if cached is not None:
             skills = json.loads(cached.skills_json)
-            logger.debug("event=scan_llm stage=cache outcome=hit cache_hit=1")
-            usage_logger.info(
-                "event=llm_usage operation=scan outcome=success in_tok=0 out_tok=0 "
-                "reason_tok=0 cached_tok=0 cache_hit=1"
-            )
+            logger.info("event=scan_llm operation=scan stage=cache outcome=hit cache_hit=1")
             return (
                 {"provider": resolved.provider, "model": resolved.model, "skills": skills},
                 [f"llm:{resolved.provider}"],
@@ -218,20 +213,7 @@ def _call_extractor(
         )
         return record, [f"llm:{extractor.name}"]
     except ProviderError as exc:
-        code = (
-            exc.code
-            if exc.code
-            in {
-                "timeout",
-                "unreachable",
-                "provider_unavailable",
-                "invalid_response",
-                "invalid_config",
-                "rate_limited",
-                "server_error",
-            }
-            else "provider_error"
-        )
+        code = exc.code if exc.code in MESSAGES else "provider_error"
         logger.warning(
             "event=scan_llm stage=extract outcome=failed provider=%s locality=%s "
             "duration_ms=%d error=%s fallback=deterministic",

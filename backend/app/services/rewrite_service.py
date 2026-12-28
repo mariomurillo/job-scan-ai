@@ -314,15 +314,18 @@ def create(
         scan, resume, doc, model, job, ex, result = _generate(
             db, settings, scan_id, options, facts, loc
         )
+    llm_started = time.perf_counter()
     llm = _llm_step(comp, doc, model, job, ex, facts, result, options, loc)
     if llm is not None:
         result = llm.result
         warns = [*warns, *llm.warnings]
         logger.info(
-            "event=rewrite_llm outcome=%s accepted=%d rejected=%d",
+            "event=rewrite_llm operation=rewrite stage=complete "
+            "outcome=%s accepted=%d rejected=%d duration_ms=%.0f",
             "accepted" if llm.accepted else ("fallback" if llm.rejected else "unchanged"),
             llm.accepted,
             llm.rejected,
+            (time.perf_counter() - llm_started) * 1000,
         )
     now = now_iso()
     row = Rewrite(id=str(uuid.uuid4()), scan_id=scan.id, resume_id=resume.id, created_at=now)

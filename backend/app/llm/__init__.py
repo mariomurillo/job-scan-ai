@@ -46,11 +46,13 @@ def get_extractor(resolved: ResolvedLlm) -> SkillExtractor:
             is_local=not resolved.is_remote,
         )
     except (ImportError, AttributeError):
-        logger.warning("llm adapter %r is not available, using none", info.adapter)
+        logger.warning(
+            "event=provider_adapter operation=llm stage=configuration outcome=unavailable"
+        )
         return NullExtractor()
     except ValueError:
         # Bad model/URL/api_version etc. Log only the provider: never the message or key.
-        logger.warning("llm adapter for %r rejected its configuration, using none", info.id)
+        logger.warning("event=provider_adapter operation=llm stage=configuration outcome=invalid")
         return NullExtractor()
     return extractor
 

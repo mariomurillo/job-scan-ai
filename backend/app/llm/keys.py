@@ -19,7 +19,12 @@ def _clean(name: str, raw: str) -> str | None:
     if not value:
         return None
     if len(value) > _MAX_LEN or not value.isascii() or any(c in value for c in "\r\n\t\0"):
-        logger.warning("ignoring %s: value is not a valid API key", name)
+        known_names = {info.key_env for info in PROVIDERS.values() if info.key_env}
+        safe_name = name if name in known_names else "unknown"
+        logger.warning(
+            "event=key_validation operation=llm stage=configuration outcome=invalid key_env=%s",
+            safe_name,
+        )
         return None
     return value
 

@@ -66,3 +66,70 @@ def test_request_ids_routes_and_unexpected_errors_are_safe(
         assert "PRIVATE_PATH_MARKER" not in text
         assert "PRIVATE_QUERY_MARKER" not in text
         assert "PRIVATE_EXCEPTION_MARKER" not in text
+
+
+def test_health_is_silent_and_5xx_is_logged_once_at_error_level(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = create_app(Settings(data_dir=tmp_path, log_level="not-a-level"))
+
+    @app.get("/diagnostic/failure")
+    def failure() -> None:
+        raise RuntimeError("PRIVATE_5XX_MARKER")
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        caplog.clear()
+        health = client.get("/api/v1/health")
+        assert health.status_code == 200
+        assert not any("event=http_request" in rec.getMessage() for rec in caplog.records)
+
+        caplog.clear()
+        failed = client.get("/diagnostic/failure")
+
+    assert failed.status_code == 500
+    request_id = failed.headers["x-request-id"]
+    summaries = [rec for rec in caplog.records if "event=http_request" in rec.getMessage()]
+    assert len(summaries) == 1
+    assert summaries[0].levelno == logging.ERROR
+    assert "route=/diagnostic/failure status=500" in summaries[0].getMessage()
+    assert request_id in summaries[0].getMessage()
+    assert "PRIVATE_5XX_MARKER" not in summaries[0].getMessage()
+    assert logging.getLogger("resumatch").level == logging.INFO
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+@pytest.mark.parametrize("code", ["timeout", "auth_failed", "invalid_response"])
+def test_scan_provider_failure_is_classified_without_sensitive_data(
+    caplog: pytest.LogCaptureFixture, level: int, code: str
+) -> None:
+    from app.llm.errors import ProviderError
+    from app.services.scan_service import _call_extractor
+
+    class FailedExtractor:
+        name = "PRIVATE_PROVIDER_MARKER"
+
+        def extract(self, text: str, timeout: float):
+            try:
+                raise ValueError("PRIVATE_RESPONSE_MARKER https://PRIVATE_URL_MARKER")
+            except ValueError as exc:
+                raise ProviderError(code) from exc
+
+    with caplog.at_level(level):
+        record, warnings = _call_extractor(
+            FailedExtractor(), "PRIVATE_MODEL_MARKER", True, "PRIVATE_JOB_MARKER"
+        )
+    assert record is None and warnings == ["llm_unavailable"]
+    text = "\n".join(record.getMessage() for record in caplog.records)
+    assert "fallback=deterministic" in text
+    assert f"error={code}" in text
+    assert "provider=unknown" in text
+    assert all(
+        marker not in text
+        for marker in (
+            "PRIVATE_PROVIDER_MARKER",
+            "PRIVATE_RESPONSE_MARKER",
+            "PRIVATE_URL_MARKER",
+            "PRIVATE_MODEL_MARKER",
+            "PRIVATE_JOB_MARKER",
+        )
+    )
