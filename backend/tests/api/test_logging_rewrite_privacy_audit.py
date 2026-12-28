@@ -17,10 +17,10 @@ def test_fact_and_location_events_exclude_user_data(
     with caplog.at_level(level):
         _, fact_rewrite = setup_facts(rw)
         fact_rid = fact_rewrite["id"]
-        created = add(rw, fact_rid, bullet())
-        assert created.status_code == 200, created.text
-        fact_id = created.json()["user_facts"][0]["id"]
         assert add(rw, fact_rid, bullet(entry_ids=["PRIVATE_ENTRY_MARKER"])).status_code == 404
+        created = add(rw, fact_rid, bullet())
+        assert created.status_code == 201
+        fact_id = created.json()["user_facts"][0]["id"]
         assert rw.delete(f"{P}/rewrites/{fact_rid}/facts/{fact_id}").status_code == 200
 
         location_rewrite = setup_location(rw)
