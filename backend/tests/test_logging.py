@@ -133,3 +133,38 @@ def test_scan_provider_failure_is_classified_without_sensitive_data(
             "PRIVATE_JOB_MARKER",
         )
     )
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+def test_http_4xx_summary_is_utc_and_excludes_sensitive_request_data(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, level: int
+) -> None:
+    app = create_app(Settings(data_dir=tmp_path))
+    client = TestClient(app)
+    secret = "PRIVATE_HTTP4XX_MARKER"
+
+    with caplog.at_level(level):
+        response = client.post(
+            f"/api/v1/resumes?search={secret}",
+            json={"name": secret, "text": secret},
+        )
+
+    assert response.status_code == 422
+    request_id = response.headers["x-request-id"]
+    summaries = [r for r in caplog.records if "event=http_request" in r.getMessage()]
+    assert len(summaries) == 1
+    summary = summaries[0]
+    assert summary.levelno == logging.INFO
+    assert "outcome=rejected" in summary.getMessage()
+    assert "status=422" in summary.getMessage()
+    assert "route=/api/v1/resumes" in summary.getMessage()
+    assert request_id in summary.getMessage()
+
+    # Check the configured formatter itself; caplog's message-only records do not
+    # include timestamps, so format a captured record with the production formatter.
+    from app.logging_config import UTCFormatter
+
+    rendered = UTCFormatter("%(asctime)s %(message)s", "%Y-%m-%dT%H:%M:%S%z").format(summary)
+    assert rendered[19:24] == "+0000"
+    captured = "\n".join(r.getMessage() for r in caplog.records)
+    assert secret not in captured

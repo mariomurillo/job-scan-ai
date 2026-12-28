@@ -452,17 +452,26 @@ def _validated_statement(
             "llm_suggestion_invalid", "The provider returned an invalid suggestion.", 502
         ) from None
     if re.search(r"\[(?:NAME|EMAIL|PHONE|URL|ADDRESS|COMPANY_\d+)\]", statement, re.I):
-        logger.info("event=fact_suggestion outcome=rejected reason=redaction_marker")
+        logger.info(
+            "event=fact_suggestion operation=rewrite stage=suggestion "
+            "outcome=rejected reason=redaction_marker"
+        )
         raise AppError("llm_suggestion_invalid", "The suggestion did not pass fact checks.", 422)
     try:
         _check_statement(statement, skill, job, model)
     except AppError as exc:
-        logger.info("event=fact_suggestion outcome=rejected reason=%s", _safe_reason(exc.code))
+        logger.info(
+            "event=fact_suggestion operation=rewrite stage=suggestion outcome=rejected reason=%s",
+            _safe_reason(exc.code),
+        )
         raise AppError(
             "llm_suggestion_invalid", "The suggestion did not pass fact checks.", 422
         ) from exc
     if not is_english(statement).ok:
-        logger.info("event=fact_suggestion outcome=rejected reason=fact_language")
+        logger.info(
+            "event=fact_suggestion operation=rewrite stage=suggestion "
+            "outcome=rejected reason=fact_language"
+        )
         raise AppError("llm_suggestion_invalid", "The suggestion did not pass fact checks.", 422)
     return statement
 
@@ -496,7 +505,7 @@ def suggest(
 
     # Check provider readiness/remote consent before constructing any outbound request.
     started = time.perf_counter()
-    logger.info("event=fact_suggestion outcome=attempted")
+    logger.info("event=fact_suggestion operation=rewrite stage=suggestion outcome=attempted")
     try:
         completer = svc._completer(db, settings, keys)
     except AppError as exc:
@@ -505,7 +514,10 @@ def suggest(
             if exc.code in {"resume_consent_required", "consent_required"}
             else "provider_unavailable"
         )
-        logger.warning("event=fact_suggestion outcome=omitted reason=%s", safe_reason)
+        logger.warning(
+            "event=fact_suggestion operation=rewrite stage=suggestion outcome=omitted reason=%s",
+            safe_reason,
+        )
         raise
 
     note, bullets, safe_context, preview_token = _context_data(row, model, doc, body, skill)
@@ -526,7 +538,10 @@ def suggest(
     revision = _draft_revision(row)
     if body.context_mode == "selected_experience":
         if not body.consent_to_share:
-            logger.info("event=fact_suggestion outcome=omitted reason=share_consent_missing")
+            logger.info(
+                "event=fact_suggestion operation=rewrite stage=suggestion "
+                "outcome=omitted reason=share_consent_missing"
+            )
             raise AppError(
                 "context_share_not_confirmed", "Confirm sharing the selected fragments.", 409
             )
@@ -583,7 +598,8 @@ def suggest(
             answer = completer.complete(instructions + payload, remaining, schema=_SCHEMA)
         except Exception as exc:
             logger.warning(
-                "event=fact_suggestion outcome=%s reason=provider_error",
+                "event=fact_suggestion operation=rewrite stage=suggestion "
+                "outcome=%s reason=provider_error",
                 "fallback" if retry or literal is not None else "failed",
             )
             if retry or literal is not None:
@@ -604,7 +620,11 @@ def suggest(
             continue
         reason = _unsupported_reason(statement, note, skill_terms)
         if reason is not None:
-            logger.info("event=fact_suggestion outcome=rejected reason=%s", _safe_reason(reason))
+            logger.info(
+                "event=fact_suggestion operation=rewrite stage=suggestion "
+                "outcome=rejected reason=%s",
+                _safe_reason(reason),
+            )
             reason_code = reason
             last_error = unsupported
             continue
@@ -628,7 +648,11 @@ def suggest(
                 or (exc.details or {}).get("reason") == "existing_fact_conflict"
             ):
                 raise
-            logger.info("event=fact_suggestion outcome=rejected reason=%s", _safe_reason(exc.code))
+            logger.info(
+                "event=fact_suggestion operation=rewrite stage=suggestion "
+                "outcome=rejected reason=%s",
+                _safe_reason(exc.code),
+            )
             last_error = exc
             reason_code = "draft_" + exc.code
             continue
@@ -651,12 +675,17 @@ def suggest(
                 ),
             )
         except AppError as exc:
-            logger.info("event=fact_suggestion outcome=fallback reason=%s", _safe_reason(exc.code))
+            logger.info(
+                "event=fact_suggestion operation=rewrite stage=suggestion "
+                "outcome=fallback reason=%s",
+                _safe_reason(exc.code),
+            )
             prepared = None
             last_error = exc
     if prepared is None or statement is None:
         logger.warning(
-            "event=fact_suggestion outcome=rejected reason=%s duration_ms=%.0f",
+            "event=fact_suggestion operation=rewrite stage=suggestion "
+            "outcome=rejected reason=%s duration_ms=%.0f",
             _safe_reason(reason_code or last_error.code),
             (time.perf_counter() - started) * 1000,
         )
@@ -666,7 +695,8 @@ def suggest(
     if _draft_revision(current_row) != revision:
         raise AppError("rewrite_outdated", "This draft changed. Review it and try again.", 409)
     logger.info(
-        "event=fact_suggestion outcome=accepted source=%s duration_ms=%.0f",
+        "event=fact_suggestion operation=rewrite stage=suggestion "
+        "outcome=accepted source=%s duration_ms=%.0f",
         source_name,
         (time.perf_counter() - started) * 1000,
     )

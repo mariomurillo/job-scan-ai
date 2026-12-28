@@ -116,16 +116,22 @@ def _extract_llm(
     try:
         resolved = resolve(db, settings or Settings(), keys or KeyStore(os.environ))
         if resolved.provider != "none" and not resolved.usable:
-            logger.debug("event=scan_llm stage=resolve outcome=skipped reason=not_configured")
+            logger.debug(
+                "event=scan_llm operation=scan stage=resolve outcome=skipped reason=not_configured"
+            )
             return None, ["llm_not_configured"]
         extractor = get_extractor(resolved)
         if extractor.name == "none":
             # usable config but the adapter rejected it (get_extractor fell back)
-            logger.debug("event=scan_llm stage=resolve outcome=skipped reason=adapter_unavailable")
+            logger.debug(
+                "event=scan_llm operation=scan stage=resolve "
+                "outcome=skipped reason=adapter_unavailable"
+            )
             return None, ["llm_not_configured"] if resolved.provider != "none" else []
     except Exception:
         logger.warning(
-            "event=scan_llm stage=resolve outcome=failed error=config fallback=deterministic"
+            "event=scan_llm operation=scan stage=resolve "
+            "outcome=failed error=config fallback=deterministic"
         )
         return None, ["llm_unavailable"]
 
@@ -142,9 +148,9 @@ def _extract_llm(
                 [f"llm:{resolved.provider}"],
             )
     except Exception:
-        logger.warning("event=scan_llm stage=cache_read outcome=failed error=cache")
+        logger.warning("event=scan_llm operation=scan stage=cache_read outcome=failed error=cache")
     else:
-        logger.debug("event=scan_llm stage=cache outcome=miss cache_hit=0")
+        logger.debug("event=scan_llm operation=scan stage=cache outcome=miss cache_hit=0")
 
     record, warnings = _call_extractor(extractor, resolved.model, resolved.is_remote, job_text)
     if record is not None:
@@ -178,7 +184,9 @@ def _extract_llm(
                     db.delete(row)
                 db.flush()
         except Exception:
-            logger.warning("event=scan_llm stage=cache_write outcome=failed error=cache")
+            logger.warning(
+                "event=scan_llm operation=scan stage=cache_write outcome=failed error=cache"
+            )
     return record, warnings
 
 
@@ -194,7 +202,9 @@ def _call_extractor(
     )
     locality = "remote" if is_remote else "local"
     logger.debug(
-        "event=scan_llm stage=extract outcome=started provider=%s locality=%s", provider, locality
+        "event=scan_llm operation=scan stage=extract outcome=started provider=%s locality=%s",
+        provider,
+        locality,
     )
     try:
         skills = extractor.extract(job_text, budget_for(not is_remote))
@@ -204,7 +214,7 @@ def _call_extractor(
             "skills": [s.model_dump() for s in skills],
         }
         logger.info(
-            "event=scan_llm stage=extract outcome=success provider=%s locality=%s "
+            "event=scan_llm operation=scan stage=extract outcome=success provider=%s locality=%s "
             "duration_ms=%d accepted=%d fallback=none",
             provider,
             locality,
@@ -215,7 +225,7 @@ def _call_extractor(
     except ProviderError as exc:
         code = exc.code if exc.code in MESSAGES else "provider_error"
         logger.warning(
-            "event=scan_llm stage=extract outcome=failed provider=%s locality=%s "
+            "event=scan_llm operation=scan stage=extract outcome=failed provider=%s locality=%s "
             "duration_ms=%d error=%s fallback=deterministic",
             provider,
             locality,
@@ -225,7 +235,7 @@ def _call_extractor(
         return None, ["llm_unavailable"]
     except Exception:
         logger.warning(
-            "event=scan_llm stage=extract outcome=failed provider=%s locality=%s "
+            "event=scan_llm operation=scan stage=extract outcome=failed provider=%s locality=%s "
             "duration_ms=%d error=internal fallback=deterministic",
             provider,
             locality,
@@ -240,7 +250,9 @@ def _apply_llm(job: JobAnalysis, record: dict[str, Any] | None, warnings: list[s
             skills = [ExtractedSkill.model_validate(x) for x in record.get("skills", [])]
             job = merge_llm_skills(job, skills)
         except Exception:
-            logger.warning("event=scan_llm stage=apply outcome=failed error=invalid_response")
+            logger.warning(
+                "event=scan_llm operation=scan stage=apply outcome=failed error=invalid_response"
+            )
     job.warnings.extend(warnings)
     return job
 
