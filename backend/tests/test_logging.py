@@ -239,4 +239,3 @@ def test_http_error_logs_safe_status_and_allowlisted_provider_code_only(
     assert "provider_code=unsupported_value" in text
     assert "PRIVATE_ERROR_BODY" not in text
     assert "gpt-6-luna" not in text
-
