@@ -153,3 +153,16 @@ def test_remote_requires_clean_pushed_commit(monkeypatch: pytest.MonkeyPatch) ->
     assert mod._remote_worktree_ready()[0] is False
     monkeypatch.setattr(mod, "_head_matches_remote", lambda: True)
     assert mod._remote_worktree_ready()[0] is True
+
+
+def test_remote_requires_selected_jobs_and_gate() -> None:
+    mod = _load_verify_ci()
+    jobs = [
+        {"name": "Backend", "conclusion": "success"},
+        {"name": "CI Gate", "conclusion": "success"},
+    ]
+    assert mod._required_jobs_passed("backend", jobs)
+    assert not mod._required_jobs_passed("docs", jobs)
+    jobs[0]["conclusion"] = "skipped"
+    assert not mod._required_jobs_passed("backend", jobs)
+    assert not mod._required_jobs_passed("backend", [])

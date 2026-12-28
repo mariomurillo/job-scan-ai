@@ -467,6 +467,20 @@ def _remote_worktree_ready() -> tuple[bool, str]:
     return True, "ok"
 
 
+def _required_jobs_passed(pipeline: str, jobs: list[dict[str, Any]]) -> bool:
+    required = {
+        "docs": {"Docs & Context Index"},
+        "backend": {"Backend"},
+        "frontend": {"Frontend"},
+        "docker-smoke": {"Docker Smoke"},
+        "e2e": {"E2E (1/2)", "E2E (2/2)"},
+        "fast": {"Docs & Context Index", "Backend", "Frontend", "Docker Smoke", "E2E (1/2)", "E2E (2/2)"},
+        "fullstack-docker": {"Docs & Context Index", "Backend", "Frontend", "Docker Smoke", "E2E (1/2)", "E2E (2/2)"},
+    }
+    successful = {job.get("name") for job in jobs if job.get("conclusion") == "success"}
+    return required.get(pipeline, set()) <= successful and "CI Gate" in successful
+
+
 def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
     ok, reason = _gh_ready()
     if not ok:
@@ -569,7 +583,11 @@ def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
         }
         for j in jobs
     ]
-    passed = watch.returncode == 0 and meta.get("conclusion") == "success"
+    passed = (
+        watch.returncode == 0
+        and meta.get("conclusion") == "success"
+        and _required_jobs_passed(pipeline, jobs)
+    )
     payload: dict[str, Any] = {
         "pipeline": pipeline,
         "mode": "remote",
@@ -579,7 +597,9 @@ def run_remote(pipeline: str, timeout_s: int) -> tuple[int, dict[str, Any]]:
         "duration_s": round(time.monotonic() - t0, 2),
         "steps": steps,
     }
-    if not passed:
+    if meta.get("conclusion") == "success" and not _required_jobs_passed(pipeline, jobs):
+        payload["failure_excerpt"] = "Required jobs did not run successfully for this pipeline."
+    elif not passed:
         fail_log = subprocess.run(
             ["gh", "run", "view", str(run_id), "--log-failed"],
             cwd=REPO_ROOT,
