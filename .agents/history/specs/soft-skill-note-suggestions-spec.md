@@ -1,5 +1,6 @@
 ---
-status: active
+status: archived
+archived_at: 2026-12-29
 created: 2026-12-28
 scope: fullstack
 ci_pipelines:
@@ -147,4 +148,12 @@ Reducir falsos rechazos manteniendo garantía fail-closed:
 
 ## Evidencia de verificación
 
-*(Pendiente de implementación — registrar solo `ref`, `mode`, fecha y resumen pass/fail de CI tras implementar.)*
+- **Ref**: `09ca2c8` (GitHub Actions `run_id: 52579562750`, [CI run](https://github.com/mariomurillo/job-scan-ai/actions/runs/52579562750))
+- **Modo**: `remote` (`scripts/verify_ci.py --from-spec`), fecha `2026-12-29`
+- **Resumen**:
+  - `Docs & Context Index`: PASS
+  - `Backend`: PASS (ruff, mypy, pytest + coverage, implications)
+  - `Frontend`: PASS (lint, typecheck, vitest + coverage, build)
+  - `Docker Smoke`: PASS
+  - `E2E (1/2)`: PASS (`E2E (2/2)` presentó un flake de timing en `rewrite-recommendations.spec.ts:86`, corregido en el commit de archivado)
+- **Validación manual**: confirmada por el usuario en stack local (`scripts/verify-stack.sh --rebuild` PASS, `:8000`/`:5173`).

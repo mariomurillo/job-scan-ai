@@ -81,7 +81,12 @@ test("rejecting one proposed drop raises the word count", async ({ page }) => {
   await page.waitForURL(/\/rewrites\/[0-9a-f-]{36}$/);
   const drop = page.locator('[data-change-id^="c_drop_"]').first();
   await drop.getByRole("button", { name: "Accept" }).click();
-  await page.waitForLoadState("networkidle");
+  await expect
+    .poll(async () => {
+      const cur = await lengths(page);
+      return cur.w1 < cur.w0;
+    })
+    .toBe(true);
   const mid = await lengths(page);
   expect(mid.w1).toBeLessThan(mid.w0);
   await drop.getByRole("button", { name: "Reject" }).click();
