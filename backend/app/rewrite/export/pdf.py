@@ -2,7 +2,6 @@
 
 import io
 import re
-from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
@@ -18,30 +17,6 @@ NAVY_HEX = "#1B365D"
 SLATE_HEX = "#2C5282"
 CHARCOAL_HEX = "#1F2937"
 MUTED_HEX = "#4B5563"
-
-_TTF_DIRS: tuple[Path, ...] = (
-    Path("/usr/share/fonts/truetype/dejavu"),
-    Path("/usr/share/fonts/truetype/liberation"),
-    Path("/usr/share/fonts/dejavu"),
-    Path("/Library/Fonts"),
-)
-
-_TTF_FAMILIES: tuple[tuple[str, str, str, str, str], ...] = (
-    (
-        "DejaVuSans",
-        "DejaVuSans.ttf",
-        "DejaVuSans-Bold.ttf",
-        "DejaVuSans-Oblique.ttf",
-        "DejaVuSans-BoldOblique.ttf",
-    ),
-    (
-        "LiberationSans",
-        "LiberationSans-Regular.ttf",
-        "LiberationSans-Bold.ttf",
-        "LiberationSans-Italic.ttf",
-        "LiberationSans-BoldItalic.ttf",
-    ),
-)
 
 _PDF_CHAR_MAP = str.maketrans(
     {
@@ -75,47 +50,7 @@ def _pdf_safe(text: str) -> str:
 
 
 def _resolve_pdf_fonts() -> tuple[str, str, str]:
-    """Register an available Unicode sans-serif TTF family, or fall back to Helvetica."""
-    try:
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFError, TTFont
-    except ImportError:
-        return (FONT, BOLD, ITALIC)
-
-    registered = set(pdfmetrics.getRegisteredFontNames())
-    for family, reg_file, bold_file, italic_file, bold_italic_file in _TTF_FAMILIES:
-        reg_name = family
-        bold_name = f"{family}-Bold"
-        italic_name = f"{family}-Oblique"
-        bold_italic_name = f"{family}-BoldOblique"
-        if {reg_name, bold_name, italic_name}.issubset(registered):
-            return (reg_name, bold_name, italic_name)
-        for directory in _TTF_DIRS:
-            reg_path = directory / reg_file
-            bold_path = directory / bold_file
-            italic_path = directory / italic_file
-            if not (reg_path.is_file() and bold_path.is_file() and italic_path.is_file()):
-                continue
-            try:
-                pdfmetrics.registerFont(TTFont(reg_name, str(reg_path)))
-                pdfmetrics.registerFont(TTFont(bold_name, str(bold_path)))
-                pdfmetrics.registerFont(TTFont(italic_name, str(italic_path)))
-                bold_italic_path = directory / bold_italic_file
-                if bold_italic_path.is_file():
-                    pdfmetrics.registerFont(TTFont(bold_italic_name, str(bold_italic_path)))
-                    bi_ref = bold_italic_name
-                else:
-                    bi_ref = bold_name
-                pdfmetrics.registerFontFamily(
-                    reg_name,
-                    normal=reg_name,
-                    bold=bold_name,
-                    italic=italic_name,
-                    boldItalic=bi_ref,
-                )
-                return (reg_name, bold_name, italic_name)
-            except (OSError, ValueError, TTFError):
-                continue
+    """Use standard ATS-safe Helvetica fonts for consistent metrics and formatting checks."""
     return (FONT, BOLD, ITALIC)
 
 

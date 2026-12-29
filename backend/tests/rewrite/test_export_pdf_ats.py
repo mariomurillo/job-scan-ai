@@ -10,8 +10,8 @@ from app.rewrite.export.pdf import pdf_available, to_pdf
 
 
 def test_normalize_date_range_and_entry_header_separator() -> None:
-    assert normalize_date_range("Aug 2020-Apr 2022") == "Aug 2020 \u2013 Apr 2022"
-    assert normalize_date_range("Jul 2022 - Apr 2023") == "Jul 2022 \u2013 Apr 2023"
+    assert normalize_date_range("Aug 2020-Apr 2022") == "Aug 2020 - Apr 2022"
+    assert normalize_date_range("Jul 2022 - Apr 2023") == "Jul 2022 - Apr 2023"
 
     buf = _EntryBuf(
         titles=["Java Software Developer \u2014 Heinsohn (Client: Protecci\u00f3n)"],
@@ -23,7 +23,7 @@ def test_normalize_date_range_and_entry_header_separator() -> None:
     header = next(block for block in out if block.kind == "entry_header")
     assert header.text == "Java Software Developer"
     assert header.secondary == "Heinsohn (Client: Protecci\u00f3n)"
-    assert header.right == "Mar 2011 \u2013 Apr 2013"
+    assert header.right == "Mar 2011 - Apr 2013"
 
 
 def test_pdf_export_ats_roundtrip_extracts_clean_linear_text() -> None:

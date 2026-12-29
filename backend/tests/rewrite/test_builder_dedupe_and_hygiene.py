@@ -60,7 +60,7 @@ def test_dedupe_experience_bullets_drops_exact_and_near_duplicates() -> None:
     drop_changes = [
         change
         for change in result.draft.changes
-        if change.op == "drop" and "duplicate" in (change.reason or "").lower()
+        if change.op == "drop" and "repeats" in (change.reason or "").lower()
     ]
     assert drop_changes
 

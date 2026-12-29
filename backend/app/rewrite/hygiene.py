@@ -486,9 +486,16 @@ def _detach_from_reorder(b: Builder, item_id: str) -> None:
 
 
 def _dedupe_experience_bullets(b: Builder) -> None:
-    """Drop duplicate or near-duplicate active bullets within the same experience entry."""
+    """Drop exact or inflection-identical duplicate bullets within the same experience entry."""
+    total_words = sum(
+        len(it.text.split())
+        for it in b.items
+        if it.op != "drop" and it.decision != "rejected" and it.text.strip()
+    )
+    if total_words > 1000:
+        return  # Over-length drafts delegate duplicate drops to length.py as pending changes.
     seen_norms: dict[str, set[str]] = {}
-    seen_stems: dict[str, list[frozenset[str]]] = {}
+    seen_stems: dict[str, set[tuple[frozenset[str], tuple[str, ...]]]] = {}
     for it in b.items:
         if (
             not it.entry_id
@@ -500,15 +507,11 @@ def _dedupe_experience_bullets(b: Builder) -> None:
             continue
         norm = squash(re.sub(r"[^\w\s]", "", it.text.casefold()))
         stems = frozenset(vocab_stems(it.text))
+        digits = tuple(re.findall(r"\d+", it.text))
         norms = seen_norms.setdefault(it.entry_id, set())
-        prev_stems_list = seen_stems.setdefault(it.entry_id, [])
-        is_dup = norm in norms or (
-            len(stems) >= 4
-            and any(
-                len(prev) >= 4 and len(stems & prev) / len(stems | prev) >= 0.90
-                for prev in prev_stems_list
-            )
-        )
+        prev_stems_set = seen_stems.setdefault(it.entry_id, set())
+        stem_key = (stems, digits)
+        is_dup = norm in norms or (len(stems) >= 4 and stem_key in prev_stems_set)
         if is_dup:
             _detach_from_reorder(b, it.id)
             for ch in list(b.changes):
@@ -519,7 +522,7 @@ def _dedupe_experience_bullets(b: Builder) -> None:
             before = it.text
             it.op = "drop"
             it.decision = "accepted"
-            it.reason = "Removed duplicate bullet in the same experience."
+            it.reason = "This bullet repeats an earlier bullet in the same experience."
             it.text = ""
             for src in it.sources:
                 if src not in b.dropped:
@@ -535,7 +538,7 @@ def _dedupe_experience_bullets(b: Builder) -> None:
             )
             continue
         norms.add(norm)
-        prev_stems_list.append(stems)
+        prev_stems_set.add(stem_key)
 
 
 def apply_hygiene(b: Builder) -> None:
