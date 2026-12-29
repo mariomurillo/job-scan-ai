@@ -1,5 +1,6 @@
 ---
-status: active
+status: archived
+archived_at: 2026-12-29
 created: 2026-12-29
 scope: fullstack
 ci_pipelines:
@@ -134,4 +135,7 @@ Al comparar un CV real generado por ResuMatch (`Resume Mario Murillo.pdf`, 3 pá
 
 ## Evidencia de verificación
 
-*(Pendiente de implementación — registrar solo `ref`, `mode`, fecha y resumen pass/fail de CI tras implementar.)*
+- **Ref**: `249d3cc` (GitHub Actions `run_id: 52601941079`, [CI run](https://github.com/mariomurillo/job-scan-ai/actions/runs/52601941079), PR #9)
+- **Modo**: `remote` (GitHub Actions `pull_request`), fecha `2026-12-29`
+- **Resumen**: 8/8 PASS (`Detect Changes`, `Docs & Context Index`, `Backend`, `Frontend`, `Docker Smoke`, `E2E (1/2)`, `E2E (2/2)`, `CI Gate`).
+- **Validación manual**: confirmada por el usuario en stack local (`scripts/verify-stack.sh --rebuild` PASS, `:8000`/`:5173`).
