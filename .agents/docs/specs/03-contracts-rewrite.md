@@ -1,6 +1,6 @@
 ---
 status: accepted
-updated: 2026-12-27
+updated: 2026-12-29
 scope: contracts-rewrite
 ---
 
@@ -84,7 +84,8 @@ Sincronizado con `backend/app/schemas/rewrite.py`, `backend/app/rewrite_api_sche
 | `DELETE` | `/rewrites/{rid}/facts/{fid}` | — | `RewriteOut` |
 | `PATCH` | `/rewrites/{rid}/facts/limit` | `FactsLimitIn` | `RewriteOut` |
 | `POST` | `/rewrites/{rid}/facts/suggest/context-preview` | `FactContextPreviewIn` | `FactContextPreviewOut` |
-| `POST` | `/rewrites/{rid}/facts/suggest` | `FactSuggestionIn` | `FactSuggestionOut` |
+| `POST` | `/rewrites/{rid}/facts/suggest` | `FactSuggestionIn` | `FactSuggestionOut` (en `422`, `error.details` incluye `verification_reason` y `suggested_notes`) |
+| `POST` | `/rewrites/{rid}/facts/suggest-note` | `FactNoteSuggestionIn` | `FactNoteSuggestionOut` (`suggestions`, `source: ai\|template`, `guidance`) |
 | `PUT` | `/rewrites/{rid}/location` | `UserLocationIn` | `RewriteOut` |
 | `DELETE` | `/rewrites/{rid}/location` | — | `RewriteOut` |
 

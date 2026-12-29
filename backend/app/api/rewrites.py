@@ -14,6 +14,8 @@ from app.rewrite_api_schemas import (
     EmptyBody,
     FactContextPreviewIn,
     FactContextPreviewOut,
+    FactNoteSuggestionIn,
+    FactNoteSuggestionOut,
     FactsLimitIn,
     FactsOut,
     FactSuggestionIn,
@@ -175,6 +177,19 @@ def suggest_fact(
 ) -> FactSuggestionOut:
     _limit(request)
     return rewrite_fact_suggestions.suggest(
+        db, _settings(request), request.app.state.llm_keys, rid, body
+    )
+
+
+@router.post(
+    "/rewrites/{rid}/facts/suggest-note",
+    response_model=FactNoteSuggestionOut,
+)
+def suggest_fact_note(
+    rid: str, body: FactNoteSuggestionIn, request: Request, db: DbDep
+) -> FactNoteSuggestionOut:
+    _limit(request)
+    return rewrite_fact_suggestions.suggest_note(
         db, _settings(request), request.app.state.llm_keys, rid, body
     )
 

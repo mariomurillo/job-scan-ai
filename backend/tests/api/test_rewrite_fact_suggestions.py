@@ -1,6 +1,7 @@
 """Ephemeral soft-skill wording suggestions use only submitted context."""
 
 import json
+import logging
 
 import pytest
 from fact_api_helpers import setup
@@ -443,3 +444,186 @@ def test_selected_context_requires_consent_and_fresh_preview(
     )
     assert stale.status_code == 409
     assert fake.prompts == []
+
+
+def test_transparency_note_typo_and_work_verb_grounding() -> None:
+    note = "work with transparency about my assignations and responsabilities"
+    assert (
+        _unsupported_reason(
+            "Worked with transparency regarding my responsibilities and assignments.",
+            note,
+            ["transparency"],
+        )
+        is None
+    )
+    assert (
+        _unsupported_reason(
+            "Led a 10-person team with transparency regarding my responsibilities.",
+            note,
+            ["transparency"],
+        )
+        == "quantity"
+    )
+    assert (
+        _unsupported_reason(
+            "Led transparency initiatives across the department.",
+            note,
+            ["transparency"],
+        )
+        == "action_or_scope"
+    )
+
+
+def test_selected_experience_allowed_entities_keeps_actions_grounded() -> None:
+    note = "explained tickets to the team"
+    assert (
+        _unsupported_reason(
+            "Demonstrated communication skills by explaining Jira tickets to the team.",
+            note,
+            ["communication"],
+            allowed_entities={"Jira"},
+        )
+        is None
+    )
+    assert (
+        _unsupported_reason(
+            "Demonstrated communication skills by explaining Confluence pages to the team.",
+            note,
+            ["communication"],
+            allowed_entities={"Jira"},
+        )
+        == "entity"
+    )
+    assert (
+        _unsupported_reason(
+            "Demonstrated communication skills by leading Jira planning.",
+            note,
+            ["communication"],
+            allowed_entities={"Jira"},
+        )
+        == "action_or_scope"
+    )
+
+
+def test_suggest_422_returns_verification_reason_and_suggested_notes(
+    rw: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, draft = setup(rw)
+    rid = draft["id"]
+    fake = FakeCompleter(
+        json.dumps(
+            {
+                "statement": "Demonstrated communication skills by having led 12 teams "
+                "on release changes."
+            }
+        )
+    )
+    rw.app.state.llm_keys = object()
+    monkeypatch.setattr(rewrite_service, "_completer", lambda *_: fake)
+    response = rw.post(
+        f"{P}/rewrites/{rid}/facts/suggest",
+        json={
+            "canonical": "communication",
+            "entry_id": "e1",
+            "context": "explained release changes to the team",
+        },
+    )
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "llm_suggestion_unsupported"
+    details = error["details"]
+    assert details["verification_reason"] in {"quantity", "action_or_scope"}
+    suggested_notes = details["suggested_notes"]
+    assert len(suggested_notes) == 2
+    for item in suggested_notes:
+        assert "note" in item
+        assert "has_placeholders" in item
+        assert "focus" in item
+
+
+def test_suggest_note_ai_validates_redacts_and_never_logs_user_text(
+    rw: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _, draft = setup(rw)
+    rid = draft["id"]
+    fake = FakeCompleter(
+        json.dumps(
+            {
+                "suggestions": [
+                    {
+                        "note": "Shared regular status updates on [tasks] with [team]",
+                        "focus": "clarify_current_note",
+                    },
+                    {
+                        "note": "Communicated priorities clearly with [stakeholders]",
+                        "focus": "action_and_audience",
+                    },
+                ]
+            }
+        )
+    )
+    rw.app.state.llm_keys = object()
+    monkeypatch.setattr(rewrite_service, "_completer", lambda *_: fake)
+    with caplog.at_level(logging.DEBUG, logger="resumatch.rewrite.suggestions"):
+        response = rw.post(
+            f"{P}/rewrites/{rid}/facts/suggest-note",
+            json={
+                "canonical": "communication",
+                "entry_id": "e1",
+                "draft_note": "work with Sky Tester (sky.tester@example.com) on secret_marker_9981",
+                "failure_reason": "action_or_scope",
+            },
+        )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["source"] == "ai"
+    assert len(data["suggestions"]) == 2
+    assert data["suggestions"][0]["has_placeholders"] is True
+    assert "Sky Tester" not in fake.prompts[0]
+    assert "sky.tester@example.com" not in fake.prompts[0]
+    assert "secret_marker_9981" not in caplog.text
+    assert "Shared regular status updates" not in caplog.text
+
+
+def test_suggest_note_falls_back_to_template_when_ai_invents_or_unconsented(
+    rw: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, draft = setup(rw)
+    rid = draft["id"]
+    fake = FakeCompleter(
+        json.dumps(
+            {
+                "suggestions": [
+                    {
+                        "note": "Communicated with 50 clients at AcmeCorp in 2024",
+                        "focus": "action_and_audience",
+                    }
+                ]
+            }
+        )
+    )
+    rw.app.state.llm_keys = object()
+    monkeypatch.setattr(rewrite_service, "_completer", lambda *_: fake)
+    body = {
+        "canonical": "communication",
+        "entry_id": "e1",
+        "draft_note": "explained release changes to the team",
+        "failure_reason": "action_or_scope",
+    }
+    invented = rw.post(f"{P}/rewrites/{rid}/facts/suggest-note", json=body)
+    assert invented.status_code == 200, invented.text
+    invented_data = invented.json()
+    assert invented_data["source"] == "template"
+    assert len(invented_data["suggestions"]) >= 2
+
+    def no_consent(*_: object) -> FakeCompleter:
+        raise AppError("resume_consent_required", "Consent required.", 409)
+
+    monkeypatch.setattr(rewrite_service, "_completer", no_consent)
+    unconsented = rw.post(f"{P}/rewrites/{rid}/facts/suggest-note", json=body)
+    assert unconsented.status_code == 200, unconsented.text
+    unconsented_data = unconsented.json()
+    assert unconsented_data["source"] == "template"
+    assert len(unconsented_data["suggestions"]) >= 2

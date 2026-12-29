@@ -160,6 +160,27 @@ class FactSuggestionOut(BaseModel):
     verification_code: str | None = None
 
 
+class FactNoteSuggestionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    canonical: str = Field(min_length=1, max_length=80)
+    entry_id: str = Field(min_length=1, max_length=128)
+    draft_note: str | None = Field(default=None, max_length=500)
+    failure_reason: str | None = Field(default=None, max_length=64)
+
+
+class NoteSuggestionItem(BaseModel):
+    note: str
+    has_placeholders: bool = False
+    focus: str = "action_and_audience"
+
+
+class FactNoteSuggestionOut(BaseModel):
+    suggestions: list[NoteSuggestionItem]
+    source: Literal["ai", "template"] = "ai"
+    guidance: str | None = None
+
+
 class RewriteOut(BaseModel):
     id: str
     scan_id: str
