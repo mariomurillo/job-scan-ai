@@ -49,6 +49,10 @@ TECH_TYPO_TABLE: tuple[TypoRule, ...] = (
         "RESTful Web Services",
     ),
     TypoRule(re.compile(r"\bmanager\s+rol\b", re.IGNORECASE), "manager role"),
+    TypoRule(re.compile(r"\bhighvolume\b", re.IGNORECASE), "high-volume"),
+    TypoRule(re.compile(r"\bfulltime\b", re.IGNORECASE), "full-time"),
+    TypoRule(re.compile(r"\bendtoend\b", re.IGNORECASE), "end-to-end"),
+    TypoRule(re.compile(r"\bmissioncritical\b", re.IGNORECASE), "mission-critical"),
 )
 
 # Closed stem-equivalence map derived from TECH_TYPO_TABLE (for verifier reference & tests).
@@ -67,6 +71,10 @@ TYPO_STEM_EQUIVALENTS: dict[str, frozenset[str]] = {
     "ntf": frozenset({stem("nft")}),
     "servicios": frozenset({stem("restful"), stem("web"), stem("services")}),
     "rol": frozenset({stem("role")}),
+    "highvolume": frozenset({stem("high"), stem("volume")}),
+    "fulltime": frozenset({stem("full"), stem("time")}),
+    "endtoend": frozenset({stem("end"), stem("to")}),
+    "missioncritical": frozenset({stem("mission"), stem("critical")}),
 }
 
 _DEV_OF_RE = re.compile(r"^Development\s+of\s+(a|an|the)\b", re.IGNORECASE)
@@ -275,6 +283,18 @@ def skill_groups(items: Sequence[DraftItem]) -> list[SkillGroupSpan]:
     return groups
 
 
+_AI_SKILL_RE = re.compile(
+    r"\b(?:large\s+language\s+models?|llms?|claude(?:\s+code)?|codex|mcps?|ai\s+agents?|"
+    r"generative\s+ai|rag|prompt\s+engineering|openai|anthropic|machine\s+learning|"
+    r"deep\s+learning)\b",
+    re.IGNORECASE,
+)
+_AI_GROUP_LABEL_RE = re.compile(
+    r"\b(?:ai|llm|ml|machine\s+learning|artificial\s+intelligence)\b",
+    re.IGNORECASE,
+)
+
+
 def find_skill_insert_slot(
     items: Sequence[DraftItem], canonical: str, display: str
 ) -> tuple[int, str | None] | None:
@@ -295,6 +315,12 @@ def find_skill_insert_slot(
 
     non_spoken = [g for g in groups if not g.is_spoken]
     spoken = [g for g in groups if g.is_spoken]
+    if _AI_SKILL_RE.search(display) or _AI_SKILL_RE.search(canonical):
+        for g in non_spoken:
+            if g.label_text and (
+                _AI_GROUP_LABEL_RE.search(g.label_text) or "ai-" in g.label_text.lower()
+            ):
+                return g.insert_at, None
     grp = taxonomy_group_for(canonical or display)
     preferred, _fallback = skill_group_preferences(grp)
 
@@ -459,6 +485,59 @@ def _detach_from_reorder(b: Builder, item_id: str) -> None:
                 b.changes.remove(ch)
 
 
+def _dedupe_experience_bullets(b: Builder) -> None:
+    """Drop duplicate or near-duplicate active bullets within the same experience entry."""
+    seen_norms: dict[str, set[str]] = {}
+    seen_stems: dict[str, list[frozenset[str]]] = {}
+    for it in b.items:
+        if (
+            not it.entry_id
+            or it.role != "bullet"
+            or it.op == "drop"
+            or it.decision == "rejected"
+            or not it.text.strip()
+        ):
+            continue
+        norm = squash(re.sub(r"[^\w\s]", "", it.text.casefold()))
+        stems = frozenset(vocab_stems(it.text))
+        norms = seen_norms.setdefault(it.entry_id, set())
+        prev_stems_list = seen_stems.setdefault(it.entry_id, [])
+        is_dup = norm in norms or (
+            len(stems) >= 4
+            and any(
+                len(prev) >= 4 and len(stems & prev) / len(stems | prev) >= 0.90
+                for prev in prev_stems_list
+            )
+        )
+        if is_dup:
+            _detach_from_reorder(b, it.id)
+            for ch in list(b.changes):
+                if ch.op == "rephrase" and it.id in ch.item_ids:
+                    ch.item_ids = [x for x in ch.item_ids if x != it.id]
+                    if not ch.item_ids:
+                        b.changes.remove(ch)
+            before = it.text
+            it.op = "drop"
+            it.decision = "accepted"
+            it.reason = "Removed duplicate bullet in the same experience."
+            it.text = ""
+            for src in it.sources:
+                if src not in b.dropped:
+                    b.dropped.append(src)
+            b.add_change(
+                op="drop",
+                item_ids=[it.id],
+                before=before,
+                after="",
+                sources=list(it.sources),
+                reason=it.reason,
+                decision="accepted",
+            )
+            continue
+        norms.add(norm)
+        prev_stems_list.append(stems)
+
+
 def apply_hygiene(b: Builder) -> None:
     """Apply deterministic typo, grammar, and pending inverted-metric checks to draft items."""
     entry_ctx_cache: dict[str, str] = {}
@@ -522,3 +601,4 @@ def apply_hygiene(b: Builder) -> None:
                 reason=REASON_HYGIENE,
                 decision="pending",
             )
+    _dedupe_experience_bullets(b)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { suggestUserFact, suggestUserFactNote, type FactContextPreviewOut, type NoteSuggestionItem } from "../../api/rewrites";
 import { useAddUserFact, usePreviewUserFactContext } from "../../api/rewriteHooks";
-import type { EntryOption, FactTarget, FactsLimit, Gap } from "../../api/rewriteTypes";
+import type { EntryOption, FactTarget, FactsLimit, Gap, UserFact } from "../../api/rewriteTypes";
 import Button from "../../components/Button";
 import { strings } from "../../strings";
 import { rewriteError } from "./errors";
@@ -43,7 +43,7 @@ function parseSuggestedNotes(raw: unknown): NoteSuggestionItem[] {
   return items;
 }
 
-export default function UserFactForm({ rid, gap, entries, limit, count, onClose }: { rid: string; gap: Gap; entries: EntryOption[]; limit: FactsLimit; count: number; onClose: () => void }) {
+export default function UserFactForm({ rid, gap, entries, limit, count, onClose, existingFacts = [] }: { rid: string; gap: Gap; entries: EntryOption[]; limit: FactsLimit; count: number; onClose: () => void; existingFacts?: UserFact[] }) {
   const t = strings.rewrite.facts;
   const add = useAddUserFact(rid);
   const previewContext = usePreviewUserFactContext(rid);
@@ -328,6 +328,10 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
   const err = (f: Field) => errs?.field === f && <div role="alert" id={`err-${f}`} style={{ color: "var(--color-fail)" }}>{errs.text}</div>;
   const only = allowed.length === 1 ? allowed[0] : null;
   const targetOpts = (allowed.length ? allowed : (["skills", "bullet"] as FactTarget[]));
+  const entryBulletCount =
+    target === "bullet" && entryIds.length === 1
+      ? existingFacts.filter((f) => f.target === "bullet" && f.entry_ids.includes(entryIds[0]!)).length
+      : 0;
   return (
     <div className={styles.overlay}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="fact-title" onKeyDown={trap} className={styles.dialog}>
@@ -349,6 +353,11 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
             </fieldset>
             {target === "bullet" && (
               <div>
+                {entryBulletCount >= 2 && (
+                  <p role="status" style={{ color: "var(--color-warn)", margin: "4px 0" }}>
+                    {t.entryBulletLimitWarn(entryBulletCount)}
+                  </p>
+                )}
                 <label htmlFor="fact-statement">{t.statementLabel} *</label>
                 <textarea id="fact-statement" rows={3} maxLength={400} value={statement} onChange={(e) => { setStatement(e.target.value); setSuggestionRevision(undefined); setAttested(false); }} aria-required="true" aria-invalid={errs?.field === "statement"} aria-describedby="err-statement" style={{ width: "100%" }} />
                 <small>{t.counter(statement.length)}</small>
@@ -387,6 +396,7 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
                     setSuggestError("");
                   }} style={{ width: "100%" }} />
                   <small>{t.suggestionContextHint}</small>
+                  <small style={{ display: "block", color: "var(--color-muted)" }}>{t.seniorityCalibrationHint}</small>
                   {PLACEHOLDER_RE.test(suggestContext) && <div role="status"><small>{t.notePlaceholderHint}</small></div>}
                   <div style={{ margin: "8px 0" }}>
                     <Button type="button" onClick={requestNoteSuggestions} busy={noteSuggestBusy} disabled={noteSuggestBusy || suggestBusy || entryIds.length !== 1}>{noteSuggestBusy ? t.suggestingNote : t.suggestNote}</Button>

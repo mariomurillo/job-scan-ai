@@ -39,6 +39,7 @@ from app.services import rewrite_store as store
 from app.services.rewrite_fact_note_coaching import (
     NOTE_SUGGESTION_INSTRUCTIONS,
     NOTE_SUGGESTION_SCHEMA,
+    detect_seniority_tier,
     deterministic_note_suggestions,
     normalize_note_for_grounding,
     retry_guidance_for,
@@ -285,7 +286,12 @@ def preview_context(
 _INSTRUCTIONS = (
     "Write one concise English resume sentence that mentions the requested soft skill and "
     "describes only actions explicitly stated in the user's note. Experience fragments provide "
-    "vocabulary only and are not evidence for actions. Mention the skill name exactly once. "
+    "vocabulary only and are not evidence for actions. Start naturally with the action verb "
+    'from the note (for example, "Shared clear task updates..." or '
+    '"Collaborated with product managers...") in executive resume phrasing. '
+    'Never use robotic self-evaluation openers such as "Demonstrated <Skill>...", '
+    '"Showcased <Skill>...", "Used <Skill> to...", or "Commitment to...", and never tack '
+    '"for <Skill>" onto the end. Mention the skill name or its natural form once. '
     "Use 20 to 240 characters. Keep the original action verb in English, or translate it "
     "as literally as possible from Spanish. Do not infer results, metrics, people, "
     "scope, leadership, tools, dates, or responsibilities. Do not copy proper nouns or "
@@ -813,9 +819,26 @@ def suggest_note(
             "draft_note",
         )
     safe_failure = _safe_reason(body.failure_reason) if body.failure_reason else None
+    entry = next((e for e in model.experience if e.id == body.entry_id), None)
+    entry_title = (
+        model.spans[entry.title].text
+        if entry and entry.title and entry.title in model.spans
+        else None
+    )
+    headline = next(
+        (
+            model.spans[sid].text
+            for sid in model.header
+            if sid in model.spans and model.spans[sid].kind == "headline"
+        ),
+        None,
+    )
+    seniority_tier = detect_seniority_tier(entry_title, headline)
     started = time.perf_counter()
     logger.info("event=note_suggestion operation=rewrite stage=note_suggestion outcome=attempted")
-    fallback_items = deterministic_note_suggestions(skill.display, safe_draft, safe_failure)
+    fallback_items = deterministic_note_suggestions(
+        skill.display, safe_draft, safe_failure, seniority_tier=seniority_tier
+    )
     try:
         completer = svc._completer(db, settings, keys)
     except AppError as exc:
@@ -837,6 +860,7 @@ def suggest_note(
             "skill": skill.display,
             "draft_note": safe_draft or "",
             "failure_reason": safe_failure or "",
+            "seniority_tier": seniority_tier,
         },
         ensure_ascii=False,
     )

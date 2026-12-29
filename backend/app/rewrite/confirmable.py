@@ -28,6 +28,31 @@ LEVEL_WORDS = frozenset(
 )
 _OK_PUNCT = frozenset("+#./-&'")
 _QUANTITY = re.compile(r"(?<![\w.])\d+(?![\w.])|\d\s*\+|\d+\.\d+|\bv\d", re.IGNORECASE)
+_PROSE_LEAD_WORDS = frozenset(
+    """architect architecting design designing build building optimize optimizing automate
+    automating set setting deliver delivering develop developing maintain maintaining
+    coordinate coordinating mentor mentoring teach teaching sourcing branding work working
+    create creating manage managing write writing ensure ensuring drive driving
+    support supporting""".split()
+)
+_GENERIC_NOISE_SKILLS = frozenset(
+    {
+        "platform",
+        "platforms",
+        "ecosystem",
+        "ecosystems",
+        "credit",
+        "express",
+        "operability",
+        "technology choices",
+        "web applications",
+        "software applications",
+        "features",
+        "services",
+        "systems",
+        "rdms",
+    }
+)
 
 
 def job_skill(job: JobAnalysis, canonical: str) -> JobSkill | None:
@@ -62,6 +87,19 @@ def _not_job_meta(d: str, job: JobAnalysis) -> bool:
     return bool(spans(job.text, d))
 
 
+def _non_taxonomy_skill_ok(skill: JobSkill) -> bool:
+    if skill.category == "hard":
+        if skill.display.casefold() in _GENERIC_NOISE_SKILLS:
+            return False
+        parts = skill.display.split()
+        if not parts or len(parts) > 3:
+            return False
+        first = re.sub(r"[^a-z]", "", parts[0].lower())
+        if first in _PROSE_LEAD_WORDS:
+            return False
+    return True
+
+
 def safe_display(skill: JobSkill, job: JobAnalysis) -> bool:
     """R1: may this skill's name be printed in the resume? Closes on any failure."""
     try:
@@ -69,7 +107,12 @@ def safe_display(skill: JobSkill, job: JobAnalysis) -> bool:
         if skill.canonical in tax and skill.display == tax[skill.canonical].display:
             return True
         d = skill.display
-        return _text_ok(d) and _claim_free(d) and _not_job_meta(d, job)
+        return (
+            _text_ok(d)
+            and _claim_free(d)
+            and _not_job_meta(d, job)
+            and _non_taxonomy_skill_ok(skill)
+        )
     except Exception:  # noqa: BLE001
         return False
 

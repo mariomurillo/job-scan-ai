@@ -194,6 +194,13 @@ export interface ReportItem {
   action: ReportItemAction | null;
 }
 
+export interface UnbackedSkill {
+  item_id: string;
+  text: string;
+  change_id: string | null;
+  user_fact_id: string | null;
+}
+
 export interface Rewrite {
   id: string;
   scan_id: string;
@@ -214,6 +221,7 @@ export interface Rewrite {
   location_needed: boolean;
   location_options: string[];
   report_items: ReportItem[];
+  unbacked_skills?: UnbackedSkill[];
   length: LengthInfo | null;
   pages: PagesInfo | null;
   implications_version: string;
