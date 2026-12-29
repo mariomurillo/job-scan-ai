@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
-import { suggestUserFact, type FactContextPreviewOut } from "../../api/rewrites";
+import { suggestUserFact, suggestUserFactNote, type FactContextPreviewOut, type NoteSuggestionItem } from "../../api/rewrites";
 import { useAddUserFact, usePreviewUserFactContext } from "../../api/rewriteHooks";
 import type { EntryOption, FactTarget, FactsLimit, Gap } from "../../api/rewriteTypes";
 import Button from "../../components/Button";
@@ -23,6 +23,25 @@ const FIELD_OF: Record<string, Field> = {
   fact_no_skills_section: "target",
 };
 const FORM_CODES = ["fact_limit", "fact_duplicate", "fact_unknown_skill", "rewrite_locked", "rewrite_outdated"];
+const PLACEHOLDER_RE = /\[[^\]]+\]/;
+
+function parseSuggestedNotes(raw: unknown): NoteSuggestionItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: NoteSuggestionItem[] = [];
+  for (const entry of raw) {
+    if (
+      entry &&
+      typeof entry === "object" &&
+      typeof (entry as Record<string, unknown>).note === "string" &&
+      typeof (entry as Record<string, unknown>).has_placeholders === "boolean" &&
+      typeof (entry as Record<string, unknown>).focus === "string"
+    ) {
+      const item = entry as NoteSuggestionItem;
+      if (item.note.trim()) items.push({ note: item.note, has_placeholders: item.has_placeholders, focus: item.focus });
+    }
+  }
+  return items;
+}
 
 export default function UserFactForm({ rid, gap, entries, limit, count, onClose }: { rid: string; gap: Gap; entries: EntryOption[]; limit: FactsLimit; count: number; onClose: () => void }) {
   const t = strings.rewrite.facts;
@@ -44,8 +63,14 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
   const [shareApproved, setShareApproved] = useState(false);
   const [suggestBusy, setSuggestBusy] = useState(false);
   const [suggestError, setSuggestError] = useState("");
+  const [noteSuggestions, setNoteSuggestions] = useState<NoteSuggestionItem[]>([]);
+  const [noteSuggestionsSource, setNoteSuggestionsSource] = useState<"ai" | "template">("template");
+  const [noteSuggestBusy, setNoteSuggestBusy] = useState(false);
+  const [lastFailureReason, setLastFailureReason] = useState<string | undefined>();
   const suggestSeq = useRef(0);
   const previewSeq = useRef(0);
+  const noteSeq = useRef(0);
+  const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [errs, setErrs] = useState<{ field: Field; text: string } | null>(null);
   const previousCanonical = useRef(gap.canonical);
   const ref = useRef<HTMLDivElement>(null);
@@ -55,6 +80,7 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
     const from = opener.current;
     return () => {
       suggestSeq.current += 1;
+      noteSeq.current += 1;
       setTimeout(() => {
         const back = from instanceof HTMLElement && from.isConnected ? from : document.querySelector<HTMLElement>("#missing-skills");
         back?.focus();
@@ -66,6 +92,7 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
     previousCanonical.current = gap.canonical;
     previewSeq.current += 1;
     suggestSeq.current += 1;
+    noteSeq.current += 1;
     setTarget(gap.allowed_targets.includes("skills") || gap.allowed_targets.length === 0 ? "skills" : "bullet");
     setEntryIds([]);
     setStatement("");
@@ -76,6 +103,9 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
     setSuggestionRevision(undefined);
     setSuggestBusy(false);
     setSuggestError("");
+    setNoteSuggestions([]);
+    setNoteSuggestBusy(false);
+    setLastFailureReason(undefined);
     setContextPreview(null);
     setPreviewInput(null);
     setShareApproved(false);
@@ -90,11 +120,15 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
     if (ids.join("\0") !== entryIds.join("\0")) {
       previewSeq.current += 1;
       suggestSeq.current += 1;
+      noteSeq.current += 1;
       setSuggestion("");
       setSuggestionRevision(undefined);
       setSuggestError("");
       setSuggestBusy(false);
       setSuggestContext("");
+      setNoteSuggestions([]);
+      setNoteSuggestBusy(false);
+      setLastFailureReason(undefined);
       setAttested(false);
       setContextPreview(null);
       setPreviewInput(null);
@@ -111,6 +145,10 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
     }
     if (!entryId) {
       setSuggestError(t.errors.entry_required ?? t.suggestionError);
+      return;
+    }
+    if (PLACEHOLDER_RE.test(context)) {
+      setSuggestError(t.notePlaceholdersRequired);
       return;
     }
     const preview = contextPreview;
@@ -153,20 +191,69 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
           setSuggestion(result.statement ?? "");
           setSuggestionIsTemplate(result.source === "template");
           setSuggestionRevision(result.draft_revision);
+          setLastFailureReason(undefined);
+          setNoteSuggestions([]);
         }
       }
     } catch (e) {
       if (seq === suggestSeq.current) {
         const code = e instanceof ApiError ? e.code : "";
+        const details = e instanceof ApiError ? e.details : undefined;
+        const vReason = typeof details?.verification_reason === "string" ? details.verification_reason : undefined;
+        const tips = parseSuggestedNotes(details?.suggested_notes);
         if (["context_preview_invalid", "context_preview_outdated", "resume_consent_required"].includes(code)) {
           setContextPreview(null);
           setShareApproved(false);
         }
-        setSuggestError(t.suggestionErrors[code] ?? t.suggestionError);
+        setLastFailureReason(vReason);
+        if (tips.length > 0) {
+          setNoteSuggestions(tips);
+          setNoteSuggestionsSource("template");
+        }
+        setSuggestError((vReason && t.verificationReasons[vReason]) ?? t.suggestionErrors[code] ?? t.suggestionError);
       }
     } finally {
       if (seq === suggestSeq.current) setSuggestBusy(false);
     }
+  };
+  const requestNoteSuggestions = async () => {
+    const entryId = entryIds[0];
+    if (!entryId) {
+      setSuggestError(t.errors.entry_required ?? t.noteSuggestionError);
+      return;
+    }
+    const seq = ++noteSeq.current;
+    setNoteSuggestBusy(true);
+    setSuggestError("");
+    try {
+      const result = await suggestUserFactNote(rid, {
+        canonical: gap.canonical,
+        entry_id: entryId,
+        ...(suggestContext.trim() ? { draft_note: suggestContext.trim() } : {}),
+        ...(lastFailureReason ? { failure_reason: lastFailureReason } : {}),
+      });
+      if (seq === noteSeq.current) {
+        setNoteSuggestions(result.suggestions);
+        setNoteSuggestionsSource(result.source);
+      }
+    } catch {
+      if (seq === noteSeq.current) setSuggestError(t.noteSuggestionError);
+    } finally {
+      if (seq === noteSeq.current) setNoteSuggestBusy(false);
+    }
+  };
+  const applyNoteSuggestion = (item: NoteSuggestionItem) => {
+    previewSeq.current += 1;
+    suggestSeq.current += 1;
+    setSuggestContext(item.note);
+    setSuggestError("");
+    setSuggestion("");
+    setSuggestionRevision(undefined);
+    setSuggestBusy(false);
+    setContextPreview(null);
+    setPreviewInput(null);
+    setShareApproved(false);
+    noteTextareaRef.current?.focus();
   };
   const requestContextPreview = async () => {
     const context = suggestContext.trim();
@@ -269,10 +356,14 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
                   <Button type="button" aria-expanded={suggestOpen} onClick={() => {
                     if (!suggestOpen) setSuggestContext(statement);
                     previewSeq.current += 1;
+                    noteSeq.current += 1;
                     setSuggestOpen((open) => !open);
                     setSuggestError("");
                     setSuggestion("");
                     setSuggestionRevision(undefined);
+                    setNoteSuggestions([]);
+                    setNoteSuggestBusy(false);
+                    setLastFailureReason(undefined);
                     setContextPreview(null);
                     setShareApproved(false);
                     suggestSeq.current += 1;
@@ -281,7 +372,7 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
                 </div>}
                 {gap.category === "soft" && suggestOpen && <section aria-label={t.suggest} style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", margin: "8px 0" }}>
                   <label htmlFor="fact-suggest-context">{t.suggestionContextLabel}</label>
-                  <textarea id="fact-suggest-context" rows={2} maxLength={500} value={suggestContext} onChange={(e) => {
+                  <textarea ref={noteTextareaRef} id="fact-suggest-context" rows={2} maxLength={500} value={suggestContext} onChange={(e) => {
                     if (e.target.value !== suggestContext) {
                       previewSeq.current += 1;
                       suggestSeq.current += 1;
@@ -296,6 +387,27 @@ export default function UserFactForm({ rid, gap, entries, limit, count, onClose 
                     setSuggestError("");
                   }} style={{ width: "100%" }} />
                   <small>{t.suggestionContextHint}</small>
+                  {PLACEHOLDER_RE.test(suggestContext) && <div role="status"><small>{t.notePlaceholderHint}</small></div>}
+                  <div style={{ margin: "8px 0" }}>
+                    <Button type="button" onClick={requestNoteSuggestions} busy={noteSuggestBusy} disabled={noteSuggestBusy || suggestBusy || entryIds.length !== 1}>{noteSuggestBusy ? t.suggestingNote : t.suggestNote}</Button>
+                  </div>
+                  {noteSuggestions.length > 0 && (
+                    <div aria-live="polite" style={{ margin: "8px 0" }}>
+                      <strong>{noteSuggestionsSource === "ai" ? t.noteSuggestionsTitle : t.noteSuggestionsTemplateTitle}</strong>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                        {noteSuggestions.map((item, idx) => (
+                          <button
+                            key={`${item.focus}-${idx}`}
+                            type="button"
+                            onClick={() => applyNoteSuggestion(item)}
+                            style={{ textAlign: "left", padding: "6px 8px", border: "1px solid var(--color-border)", background: "transparent", cursor: "pointer" }}
+                          >
+                            {item.note}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <fieldset style={{ border: 0, padding: 0, margin: "8px 0" }}>
                     <legend>{t.contextModeLegend}</legend>
                     <label style={{ display: "block" }}><input type="radio" name="fact-context-mode" checked={contextMode === "note_only"} onChange={() => { previewSeq.current += 1; setContextMode("note_only"); setContextPreview(null); setPreviewInput(null); setShareApproved(false); setSuggestion(""); setSuggestionRevision(undefined); }} /> {t.noteOnlyChoice}</label>

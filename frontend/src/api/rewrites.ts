@@ -54,6 +54,25 @@ export interface FactSuggestionOut {
   verification_code?: string | null;
 }
 
+export interface FactNoteSuggestionIn {
+  canonical: string;
+  entry_id: string;
+  draft_note?: string;
+  failure_reason?: string;
+}
+
+export interface NoteSuggestionItem {
+  note: string;
+  has_placeholders: boolean;
+  focus: string;
+}
+
+export interface FactNoteSuggestionOut {
+  suggestions: NoteSuggestionItem[];
+  source: "ai" | "template";
+  guidance?: string | null;
+}
+
 export interface FactContextPreviewIn {
   canonical: string;
   entry_id: string;
@@ -80,6 +99,10 @@ export const previewUserFactContext = (rid: string, body: FactContextPreviewIn) 
 /** Ask for one editable wording suggestion; this endpoint does not save a fact. */
 export const suggestUserFact = (rid: string, body: FactSuggestionIn) =>
   request<FactSuggestionOut>(`/rewrites/${e(rid)}/facts/suggest`, jsonInit("POST", body));
+
+/** Ask for editable note suggestions to help write a verifiable soft-skill note. */
+export const suggestUserFactNote = (rid: string, body: FactNoteSuggestionIn) =>
+  request<FactNoteSuggestionOut>(`/rewrites/${e(rid)}/facts/suggest-note`, jsonInit("POST", body));
 
 export const deleteUserFact = (rid: string, fid: string) =>
   request<Rewrite>(`/rewrites/${e(rid)}/facts/${e(fid)}`, { method: "DELETE" });

@@ -276,4 +276,113 @@ describe("UserFactForm", () => {
     expect(within(dlg).getByText(/no skills section/)).toBeInTheDocument();
     expect(within(dlg).getByLabelText("As a new bullet in that experience")).toBeChecked();
   });
+
+  it("suggests editable notes, fills only the note textarea, and blocks generation until placeholders are replaced", async () => {
+    const user = userEvent.setup();
+    const suggestedNote = "Shared weekly updates on [project tasks] with [my team]";
+    const verifiedStatement =
+      "Demonstrated knowledge sharing by sharing weekly updates on API tasks with engineers.";
+    let suggestCalls = 0;
+
+    server.use(
+      http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))),
+      http.post(`${B}/rewrites/:rid/facts/suggest-note`, () =>
+        Response.json({
+          suggestions: [
+            {
+              note: suggestedNote,
+              has_placeholders: true,
+              focus: "action_and_audience",
+            },
+          ],
+          source: "ai",
+          guidance: null,
+        }),
+      ),
+      http.post(`${B}/rewrites/:rid/facts/suggest`, () => {
+        suggestCalls += 1;
+        return Response.json({
+          statement: verifiedStatement,
+          source: "ai",
+          verified: true,
+          draft_revision: "rev-2",
+          verification_code: "verified",
+        });
+      }),
+    );
+
+    const dlg = await openForm("Knowledge sharing");
+    await user.click(within(dlg).getByLabelText(/Data Analyst/));
+    await user.click(within(dlg).getByRole("button", { name: /Suggest wording with AI/i }));
+    await user.click(within(dlg).getByRole("button", { name: "Suggest a note" }));
+    await user.click(await within(dlg).findByRole("button", { name: suggestedNote }));
+
+    const noteInput = within(dlg).getByLabelText("What did you do that shows this skill?");
+    expect(noteInput).toHaveValue(suggestedNote);
+    expect(within(dlg).getByLabelText(/What did you do with it/)).toHaveValue("");
+    expect(within(dlg).getByRole("checkbox")).not.toBeChecked();
+    expect(within(dlg).getByText(/Replace the text in \[brackets\]/)).toBeInTheDocument();
+
+    await user.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+    expect(suggestCalls).toBe(0);
+    expect(within(dlg).getByRole("alert")).toHaveTextContent(/Replace the \[placeholders\]/);
+
+    await user.clear(noteInput);
+    await user.type(noteInput, "Shared weekly updates on API tasks with engineers");
+    await user.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+
+    expect(await within(dlg).findByText(verifiedStatement)).toBeInTheDocument();
+    expect(suggestCalls).toBe(1);
+  });
+
+  it("shows specific verification_reason guidance and clickable recovery notes on 422", async () => {
+    const user = userEvent.setup();
+    const recoveryNote = "Communicated priorities clearly on [tasks] with [team]";
+
+    server.use(
+      http.get(`${B}/rewrites/:rid`, () => Response.json(sampleRewrite({ gaps: mixedGaps }))),
+      http.post(`${B}/rewrites/:rid/facts/suggest`, () =>
+        Response.json(
+          {
+            error: {
+              code: "llm_suggestion_unsupported",
+              message: "Unsupported",
+              details: {
+                verification_reason: "action_or_scope",
+                suggested_notes: [
+                  {
+                    note: recoveryNote,
+                    has_placeholders: true,
+                    focus: "clarify_current_note",
+                  },
+                ],
+              },
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    const dlg = await openForm("Knowledge sharing");
+    await user.click(within(dlg).getByLabelText(/Data Analyst/));
+    await user.click(within(dlg).getByRole("button", { name: /Suggest wording with AI/i }));
+    await user.type(
+      within(dlg).getByLabelText("What did you do that shows this skill?"),
+      "work with transparency",
+    );
+    await user.click(within(dlg).getByRole("button", { name: "Generate suggestion" }));
+
+    expect(await within(dlg).findByRole("alert")).toHaveTextContent(
+      /stronger action or broader scope/,
+    );
+    const recoveryBtn = within(dlg).getByRole("button", { name: recoveryNote });
+    expect(recoveryBtn).toBeInTheDocument();
+
+    await user.click(recoveryBtn);
+    expect(within(dlg).getByLabelText("What did you do that shows this skill?")).toHaveValue(
+      recoveryNote,
+    );
+    expect(within(dlg).queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
