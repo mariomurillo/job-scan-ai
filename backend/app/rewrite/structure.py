@@ -22,6 +22,8 @@ _LABEL = re.compile(r"^([A-Za-z][\w &/+,-]{0,45}):(?:\s+|$)")
 _SKILL_SEP = re.compile(r"\s*[,;|\u2022\u00b7]\s*")
 _SKILL_TRAILING_SEP = re.compile(r"[,;|\u2022\u00b7:]\s*$")
 _TRAILING_ACRONYM = re.compile(r"^(?P<base>.+?)\s+\([A-Za-z0-9+/.-]{2,10}\)$")
+_DANGLING_TAIL = re.compile(r"(?:\b(?:and|or|of|for|in|with)|[&/-])$", re.I)
+_LEADING_CONN = re.compile(r"^(?:and|or)\b", re.I)
 _INLINE_CERT_RE = re.compile(r"\b(?:certification|certificate|certified\s+professional)\b", re.I)
 _TRAINING_TITLE_RE = re.compile(
     r"\b(?:instructor|trainer|lecturer|facilitator|workshop\s+lead)\b", re.I
@@ -48,6 +50,23 @@ COMPOUND_SKILL_PHRASES: frozenset[str] = frozenset(
         "rest apis",
         "unit testing",
         "system design",
+        "exception handling",
+        "asynchronous processing",
+        "relational schema design",
+        "sql query optimization",
+        "technical leadership",
+        "pair programming",
+        "performance analysis",
+        "production support",
+        "automated testing",
+        "integration testing",
+        "version control",
+        "continuous improvement",
+        "root-cause analysis",
+        "cloud computing",
+        "full stack development",
+        "software architecture",
+        "distributed architecture",
     }
 )
 
@@ -119,17 +138,38 @@ def _summary(b: SpanBuilder, start: int, end: int, si: int) -> list[SpanId]:
 def _raw_pieces(text: str, a: int, e: int, sep: re.Pattern[str]) -> list[tuple[int, int]]:
     out: list[tuple[int, int]] = []
     pos = a
-    for m in list(sep.finditer(text, a, e)) + [None]:
-        stop = m.start() if m else e
-        s, t = pos, stop
+    depth = 0
+    cursor = a
+    for m in sep.finditer(text, a, e):
+        for ch in text[cursor : m.start()]:
+            if ch == "(":
+                depth += 1
+            elif ch == ")" and depth > 0:
+                depth -= 1
+        cursor = m.end()
+        if depth > 0:
+            continue
+        s, t = pos, m.start()
         while s < t and text[s].isspace():
             s += 1
         while t > s and text[t - 1].isspace():
             t -= 1
         if s < t:
             out.append((s, t))
-        pos = m.end() if m else e
+        pos = m.end()
+    s, t = pos, e
+    while s < t and text[s].isspace():
+        s += 1
+    while t > s and text[t - 1].isspace():
+        t -= 1
+    if s < t:
+        out.append((s, t))
     return out
+
+
+def _has_open_paren(text: str, piece: tuple[int, int]) -> bool:
+    frag = squash(text[piece[0] : piece[1]])
+    return frag.count("(") > frag.count(")")
 
 
 def _should_join_skill(text: str, prev_piece: tuple[int, int], next_piece: tuple[int, int]) -> bool:
@@ -137,7 +177,13 @@ def _should_join_skill(text: str, prev_piece: tuple[int, int], next_piece: tuple
     head_frag = squash(text[next_piece[0] : next_piece[1]])
     if not tail_frag or not head_frag:
         return False
-    if tail_frag.count("(") > tail_frag.count(")") and head_frag.count(")") > head_frag.count("("):
+    if tail_frag.count("(") > tail_frag.count(")"):
+        return True
+    if tail_frag.endswith("-") and head_frag[0].isalpha():
+        return True
+    if _DANGLING_TAIL.search(tail_frag) or _LEADING_CONN.search(head_frag):
+        return True
+    if head_frag[0].islower() and len(tail_frag.split()) <= 3 and len(head_frag.split()) <= 3:
         return True
     cand = squash(f"{tail_frag} {head_frag}")
     if cand.lower() in COMPOUND_SKILL_PHRASES:
@@ -190,16 +236,20 @@ def _skills(b: SpanBuilder, start: int, end: int, si: int) -> list[SpanId]:
             if pieces and _should_join_skill(text, pending, pieces[0]):
                 pieces[0] = (pending[0], pieces[0][1])
                 pending = None
+                while len(pieces) > 1 and _has_open_paren(text, pieces[0]):
+                    pieces[0] = (pieces[0][0], pieces[1][1])
+                    del pieces[1]
             else:
                 flush_pending()
         if pieces:
             has_trailing_sep = bool(_SKILL_TRAILING_SEP.search(text[content_a:e]))
-            emit = pieces if has_trailing_sep else pieces[:-1]
+            keep_pending = (not has_trailing_sep) or _has_open_paren(text, pieces[-1])
+            emit = pieces[:-1] if keep_pending else pieces
             for ps, pe in emit:
                 sid = b.add(ps, pe, "skill_item", si)
                 if sid:
                     out.append(sid)
-            if not has_trailing_sep:
+            if keep_pending:
                 pending = pieces[-1]
         prev_line_end = e
     flush_pending()

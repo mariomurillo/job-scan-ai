@@ -29,6 +29,10 @@ _TECH_STACK_PREFIX_RE = re.compile(
 )
 _MIDDLE_DOT_RE = re.compile(r"\s*[\u00b7\u2022]\s*")
 _MULTI_COMMA_RE = re.compile(r"(?:,\s*){2,}")
+_DATE_RANGE_DASH_RE = re.compile(
+    r"(?<=[A-Za-z0-9])\s*([\u2012\u2013\u2014-])\s*"
+    r"(?=(?:[A-Z][a-z]{2}\b|\d{4}\b|Present\b|Current\b))"
+)
 _ENTRY_HEADER_ROLES = frozenset({"entry_title", "entry_company", "entry_location", "entry_dates"})
 
 
@@ -62,6 +66,11 @@ class _EntryBuf:
         )
 
 
+def normalize_date_range(text: str) -> str:
+    """Normalize spacing around date-range dashes while preserving the dash character."""
+    return _DATE_RANGE_DASH_RE.sub(r" \1 ", " ".join(text.split()))
+
+
 def normalize_tech_stack_items(raw: str) -> str:
     """Strip leading Tech Stack/Technologies label and normalize middle-dot separators."""
     body = _TECH_STACK_PREFIX_RE.sub("", " ".join(raw.split())).strip()
@@ -92,12 +101,21 @@ def _flush_entry(blocks: list[Block], buf: _EntryBuf) -> None:
     title = ", ".join(buf.titles)
     company = ", ".join(buf.companies)
     location = ", ".join(buf.locations)
-    dates = ", ".join(buf.dates)
+    dates = ", ".join(normalize_date_range(d) for d in buf.dates)
     others = list(buf.others)
 
     if title:
-        left = title
-        secondary = ", ".join(([company] if company else []) + others)
+        if not company:
+            parts = re.split(r"\s+[\u2014\u2013]\s+", title, maxsplit=1)
+            if len(parts) == 2:
+                left = parts[0].strip()
+                secondary = ", ".join([parts[1].strip(), *others])
+            else:
+                left = title
+                secondary = ", ".join(others)
+        else:
+            left = title
+            secondary = ", ".join([company, *others])
     elif company:
         left = company
         secondary = ", ".join(others)

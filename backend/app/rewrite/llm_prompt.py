@@ -44,7 +44,12 @@ BULLET_POLISH_INSTRUCTIONS = (
     "1. ZERO INVENTION: Use only facts/tools/metrics in that item. Add no numbers, "
     "dates, headcount, tools, employers, or outcomes.\n"
     '2. GRAMMAR & VOICE: Remove first-person ("I", "my", "we"), fix broken leads/typos, '
-    "start with a strong verb matching `tense_hint`.\n"
+    "start with a strong verb matching `tense_hint`. Rewrite robotic self-evaluation openers "
+    '("Demonstrated <Skill> by...", "Showcased <Skill>...", "Used <Skill> to...", '
+    '"Commitment to...") into natural, action-led executive phrasing matching `tense_hint` '
+    "while keeping every fact grounded. Keep verb tense consistent within each experience "
+    "(past tense for completed achievements and prior roles; consistent voice in the current "
+    "role without arbitrary present/past switching).\n"
     '3. NO ESCALATION: Add no seniority claims ("senior", "global", "proven", "leading") '
     'or management verbs ("led", "managed", "directed", "mentored", "architected") '
     "unless already in the item.\n"
@@ -117,6 +122,8 @@ SKILL_GROUPS_INSTRUCTIONS = (
     "2. Never invent, rename, split, merge, or omit any skill.\n"
     "3. Order skills within each group by relevance to `jd_target`.\n"
     "4. `label`: 1-4 plain Title Case words (no trailing colon).\n"
+    "5. AI/LLM GROUPING: Keep AI/LLM concepts and tools (e.g. Large Language Models, "
+    "Claude Code, Codex, MCPs) in an AI category, never in Databases & Messaging.\n"
     'Reply ONLY with JSON: {"groups": [{"label": "...", "skills": ["..."]}]}.'
 )
 

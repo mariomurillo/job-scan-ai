@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReportItem } from "../../api/rewriteTypes";
+import type { ReportItem, UnbackedSkill } from "../../api/rewriteTypes";
 import Button from "../../components/Button";
 import { strings } from "../../strings";
 
@@ -9,6 +9,9 @@ interface Props {
   onShowChanges: (ids: string[]) => void;
   onOpenLocation: () => void;
   onOpenFacts: () => void;
+  unbackedSkills?: UnbackedSkill[];
+  onRejectSkillChange?: (changeId: string) => void;
+  onDeleteSkillFact?: (factId: string) => void;
 }
 
 const COLORS: Record<string, string> = {
@@ -19,7 +22,7 @@ const COLORS: Record<string, string> = {
   not_applicable: "var(--color-muted)",
 };
 
-export default function ReportItemsPanel({ items, disabled, onShowChanges, onOpenLocation, onOpenFacts }: Props) {
+export default function ReportItemsPanel({ items, disabled, onShowChanges, onOpenLocation, onOpenFacts, unbackedSkills, onRejectSkillChange, onDeleteSkillFact }: Props) {
   const t = strings.rewrite.report;
   const prev = useRef<Map<string, string> | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -62,6 +65,24 @@ export default function ReportItemsPanel({ items, disabled, onShowChanges, onOpe
           </li>
         ))}
       </ul>
+      {unbackedSkills && unbackedSkills.length > 0 && (
+        <div data-testid="unbacked-skills-audit" style={{ borderTop: "1px solid var(--color-border)", marginTop: "var(--space-3)", paddingTop: "var(--space-2)" }}>
+          <strong style={{ color: "var(--color-warn)" }}>{t.unbackedTitle} ({unbackedSkills.length})</strong>
+          <p style={{ margin: "4px 0", color: "var(--color-muted)" }}>{t.unbackedHint}</p>
+          <ul style={{ padding: 0, margin: "6px 0 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {unbackedSkills.map((sk) => (
+              <li key={sk.item_id} style={{ listStyle: "none", display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--color-border)", borderRadius: "var(--radius)", padding: "2px 8px" }}>
+                <span>{sk.text}</span>
+                {!disabled && sk.user_fact_id && onDeleteSkillFact ? (
+                  <Button type="button" aria-label={t.removeUnbacked(sk.text)} onClick={() => onDeleteSkillFact(sk.user_fact_id!)}>×</Button>
+                ) : !disabled && sk.change_id && onRejectSkillChange ? (
+                  <Button type="button" aria-label={t.removeUnbacked(sk.text)} onClick={() => onRejectSkillChange(sk.change_id!)}>×</Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useDeleteRewrite, usePatchRewrite, useRegenerateRewrite, useRewrite } from "../api/rewriteHooks";
+import { useDeleteRewrite, useDeleteUserFact, usePatchRewrite, useRegenerateRewrite, useRewrite } from "../api/rewriteHooks";
 import type { Gap, PatchBody, Rewrite } from "../api/rewriteTypes";
 import Button from "../components/Button";
 import ErrorBanner from "../components/ErrorBanner";
@@ -27,6 +27,7 @@ function Review({ rw }: { rw: Rewrite }) {
   const patch = usePatchRewrite(rw.id);
   const regen = useRegenerateRewrite(rw.id);
   const del = useDeleteRewrite(rw.id);
+  const delFact = useDeleteUserFact(rw.id);
   const [sel, setSel] = useState<Selection>(null);
   const [factFor, setFactFor] = useState<Gap | null>(null);
   const [locOpen, setLocOpen] = useState(false);
@@ -85,14 +86,14 @@ function Review({ rw }: { rw: Rewrite }) {
       )}
       <ScoreCompare estimate={rw.estimate} hasFacts={rw.user_facts.length > 0} />
       <LengthSummary length={rw.length} pages={rw.pages} />
-      <ReportItemsPanel items={rw.report_items ?? []} disabled={locked || outdated} onShowChanges={showChanges} onOpenLocation={() => setLocOpen(true)} onOpenFacts={openFacts} />
+      <ReportItemsPanel items={rw.report_items ?? []} disabled={locked || outdated} onShowChanges={showChanges} onOpenLocation={() => setLocOpen(true)} onOpenFacts={openFacts} unbackedSkills={rw.unbacked_skills ?? []} onRejectSkillChange={(changeId) => onPatch({ decisions: [{ change_id: changeId, decision: "rejected" }] })} onDeleteSkillFact={(factId) => delFact.mutate(factId)} />
       <LocationPanel rid={rw.id} location={rw.user_location} needed={rw.location_needed} rowOffered={(rw.report_items ?? []).some((i) => i.action === "location_form")} disabled={locked || outdated} onAdd={() => setLocOpen(true)} />
       <SideBySide rewrite={rw} selection={sel} onSelect={setSel} />
       <ChangeList changes={rw.changes} highlightIds={hl} disabled={busy || locked || outdated} onPatch={onPatch} />
       <ImpliedPanel rewrite={rw} disabled={busy || locked || outdated} onPatch={onPatch} onSelect={setSel} />
       <UserFactList rid={rw.id} facts={rw.user_facts} entries={entries} limit={rw.facts_limit} disabled={locked} />
       <MissingSkillsPanel rid={rw.id} gaps={rw.gaps} implied={rw.implied} facts={rw.user_facts} limit={rw.facts_limit} hasEntries={entries.length > 0} disabled={locked || outdated} onHave={setFactFor} />
-      {factFor && <UserFactForm rid={rw.id} gap={factFor} entries={entries} limit={rw.facts_limit} count={rw.user_facts.length} onClose={() => setFactFor(null)} />}
+      {factFor && <UserFactForm rid={rw.id} gap={factFor} entries={entries} limit={rw.facts_limit} count={rw.user_facts.length} existingFacts={rw.user_facts} onClose={() => setFactFor(null)} />}
       {locOpen && <LocationForm rid={rw.id} options={rw.location_options ?? []} onClose={() => setLocOpen(false)} />}
       <ExportBar rewrite={rw} />
     </div>

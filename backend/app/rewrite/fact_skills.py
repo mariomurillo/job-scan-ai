@@ -7,21 +7,59 @@ from app.nlp.taxonomy import load_taxonomy
 from app.schemas import ResumeModel
 from app.schemas.job import JobAnalysis, JobSkill
 
+_SOFT_SKILL_FORMS: dict[str, tuple[str, ...]] = {
+    "transparency": ("transparent", "transparently"),
+    "prioritization": ("prioritize", "prioritizes", "prioritized", "prioritizing"),
+    "curiosity": ("curious", "curiously"),
+    "analytical skills": ("analytical", "analytically", "analyze", "analyzed", "analyzing"),
+    "problem solving": (
+        "problem-solving",
+        "troubleshoot",
+        "troubleshot",
+        "troubleshooting",
+        "resolved",
+        "resolving",
+        "solved",
+        "solving",
+    ),
+    "mentorship": ("mentor", "mentors", "mentored", "mentoring"),
+    "collaboration": (
+        "collaborate",
+        "collaborates",
+        "collaborated",
+        "collaborating",
+        "collaborative",
+    ),
+    "communication": ("communicate", "communicates", "communicated", "communicating"),
+    "accountability": ("accountable",),
+    "adaptability": ("adapt", "adapted", "adapting", "adaptable"),
+    "ownership": ("owned", "owning"),
+    "integrity": ("candid", "candidly", "ethically"),
+}
+
 
 def _names(skill: JobSkill) -> list[str]:
     return [n for n in dict.fromkeys([skill.display, *skill.aliases]) if n]
 
 
 def mentions(st: str, skill: JobSkill) -> bool:
-    """The skill's display or an alias appears literally (whole words), or the matcher finds it."""
+    """The skill's display/alias appears literally, exact taxonomy match, or soft-skill form."""
     if any(spans(st, n) for n in _names(skill)):
         return True
     tax = load_taxonomy()
-    if skill.canonical not in tax.skills:
-        return False
-    return any(
+    if skill.canonical in tax.skills and any(
         m.canonical == skill.canonical and m.match_type == "exact" for m in tax.matcher.find(st)
-    )
+    ):
+        return True
+    if skill.category == "soft":
+        forms = (
+            _SOFT_SKILL_FORMS.get(skill.canonical.casefold())
+            or _SOFT_SKILL_FORMS.get(skill.display.casefold())
+            or ()
+        )
+        if any(spans(st, form) for form in forms):
+            return True
+    return False
 
 
 def _spans_of(st: str, skill: JobSkill) -> list[tuple[int, int, str]]:

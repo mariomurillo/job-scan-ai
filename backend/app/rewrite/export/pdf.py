@@ -21,8 +21,8 @@ MUTED_HEX = "#4B5563"
 _PDF_CHAR_MAP = str.maketrans(
     {
         "\u2014": " - ",  # em-dash
-        "\u2013": "-",  # en-dash
-        "\u2012": "-",  # figure dash
+        "\u2013": " - ",  # en-dash
+        "\u2012": " - ",  # figure dash
         "\u2015": " - ",  # horizontal bar
         "\u2212": "-",  # minus sign
         "\u2018": "'",
@@ -47,6 +47,11 @@ def _pdf_safe(text: str) -> str:
         return ""
     cleaned = re.sub(r"\s*\u00b7\s*", ", ", text)
     return re.sub(r" {2,}", " ", cleaned.translate(_PDF_CHAR_MAP))
+
+
+def _resolve_pdf_fonts() -> tuple[str, str, str]:
+    """Use standard ATS-safe Helvetica fonts for consistent metrics and formatting checks."""
+    return (FONT, BOLD, ITALIC)
 
 
 def pdf_available() -> bool:
@@ -91,18 +96,22 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
             501,
         ) from exc
 
+    font_reg, font_bold, font_italic = _resolve_pdf_fonts()
+    use_unicode = font_reg != FONT
+
     safe_blocks: list[tuple[Block, str, str, str]] = []
     for b in blocks:
         t, sec, right = _pdf_safe(b.text), _pdf_safe(b.secondary), _pdf_safe(b.right)
-        for field_val in (t, sec, right):
-            try:
-                field_val.encode("latin-1")
-            except UnicodeEncodeError as exc:
-                raise AppError(
-                    "pdf_charset_unsupported",
-                    "This resume has characters PDF export cannot write. Use DOCX instead.",
-                    422,
-                ) from exc
+        if not use_unicode:
+            for field_val in (t, sec, right):
+                try:
+                    field_val.encode("latin-1")
+                except UnicodeEncodeError as exc:
+                    raise AppError(
+                        "pdf_charset_unsupported",
+                        "This resume has characters PDF export cannot write. Use DOCX instead.",
+                        422,
+                    ) from exc
         safe_blocks.append((b, t, sec, right))
 
     spec = get_spec("pdf", density)
@@ -119,12 +128,24 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
         )
 
     styles = {
-        "name": st("name", BOLD, spec.name_pt, NAVY_HEX, spaceAfter=spec.space_after_pt),
-        "headline": st("headline", BOLD, spec.body_pt, SLATE_HEX, spaceAfter=spec.para_after_pt),
-        "contact": st("contact", FONT, spec.meta_pt, MUTED_HEX, spaceAfter=spec.space_after_pt),
+        "name": st("name", font_bold, spec.name_pt, NAVY_HEX, spaceAfter=spec.space_after_pt),
+        "headline": st(
+            "headline",
+            font_bold,
+            spec.body_pt,
+            SLATE_HEX,
+            spaceAfter=spec.para_after_pt,
+        ),
+        "contact": st(
+            "contact",
+            font_reg,
+            spec.meta_pt,
+            MUTED_HEX,
+            spaceAfter=spec.space_after_pt,
+        ),
         "heading": st(
             "heading",
-            BOLD,
+            font_bold,
             spec.heading_pt,
             NAVY_HEX,
             spaceBefore=spec.heading_before_pt,
@@ -133,7 +154,7 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
         ),
         "entry_header": st(
             "entry_header",
-            FONT,
+            font_reg,
             spec.body_pt,
             CHARCOAL_HEX,
             spaceBefore=spec.entry_before_pt,
@@ -142,7 +163,7 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
         ),
         "title": st(
             "title",
-            BOLD,
+            font_bold,
             spec.body_pt,
             CHARCOAL_HEX,
             spaceAfter=spec.para_after_pt,
@@ -150,15 +171,16 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
         ),
         "bullet": st(
             "bullet",
-            FONT,
+            font_reg,
             spec.body_pt,
             CHARCOAL_HEX,
             leftIndent=spec.bullet_indent_pt,
+            bulletIndent=max(4.0, spec.bullet_indent_pt * 0.45),
             spaceAfter=spec.bullet_after_pt,
         ),
         "tech_stack": st(
             "tech_stack",
-            ITALIC,
+            font_italic,
             spec.meta_pt,
             MUTED_HEX,
             spaceBefore=spec.tech_before_pt,
@@ -166,13 +188,13 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
         ),
         "skill_group": st(
             "skill_group",
-            FONT,
+            font_reg,
             spec.body_pt,
             CHARCOAL_HEX,
             spaceAfter=spec.para_after_pt,
         ),
     }
-    base = st("base", FONT, spec.body_pt, CHARCOAL_HEX, spaceAfter=spec.para_after_pt)
+    base = st("base", font_reg, spec.body_pt, CHARCOAL_HEX, spaceAfter=spec.para_after_pt)
     buf = io.BytesIO()
     pdf = SimpleDocTemplate(
         buf,
@@ -190,6 +212,15 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
     )
     flow: list[object] = []
     for b, t, sec, right in safe_blocks:
+        if b.kind == "bullet":
+            flow.append(
+                Paragraph(
+                    escape(t),
+                    styles["bullet"],
+                    bulletText=spec.bullet_prefix.strip() or "-",
+                )
+            )
+            continue
         if b.kind == "entry_header":
             markup = _entry_header_markup(t, sec, right, spec.meta_pt)
         elif b.kind == "tech_stack":
@@ -198,8 +229,6 @@ def to_pdf(blocks: list[Block], page_size: str = "A4", density: str = "normal") 
             )
         elif b.kind == "skill_group":
             markup = f"<b>{escape(t)}:</b> {escape(sec)}" if sec else f"<b>{escape(t)}</b>"
-        elif b.kind == "bullet":
-            markup = spec.bullet_prefix + escape(t)
         else:
             markup = escape(t)
         flow.append(Paragraph(markup, styles.get(b.kind, base)))

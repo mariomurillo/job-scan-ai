@@ -93,7 +93,7 @@ Sincronizado con `backend/app/schemas/rewrite.py`, `backend/app/rewrite_api_sche
 
 `RewriteOut` concentra el estado completo de revisión para la UI:
 
-- Brechas y hechos: `gaps: list[GapOut]` (`fact_eligible`, `allowed_targets`, `required`), `user_facts: list[UserFactOut]` (sin `entry_fps`), `entry_options: list[EntryOption]`, `facts_limit: FactsLimit`.
+- Brechas y hechos: `gaps: list[GapOut]` (`fact_eligible`, `allowed_targets`, `required`), `user_facts: list[UserFactOut]` (sin `entry_fps`), `entry_options: list[EntryOption]`, `facts_limit: FactsLimit`, `unbacked_skills: list[UnbackedSkill]` (auditoría determinista de skills sin respaldo en experiencia).
 - Ubicación: `user_location`, `location_needed`, `location_options`.
 - Estimaciones y formato: `estimate` (`ScoreEstimate`), `length` (`LengthInfo`), `pages` (`PagesInfo`), `report_items` (`list[ReportItem]`).
 - Integridad y diagnóstico: `trust` (`TrustReport`), `warnings`, `llm_rejected_edits`.

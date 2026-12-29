@@ -25,6 +25,7 @@ MAX_ENTRIES = 3
 MIN_LEN, MAX_LEN = 20, 240
 MAX_COMMAS = 12
 _SENTENCES = re.compile(r"[.!?]\s+\S")
+_VERBLESS_LEAD = re.compile(r"^(?:commitment|dedication|passion)\s+(?:to|for)\b", re.I)
 _NOT_ALLOWED = "Dates, degrees and contact details can only come from your resume."
 
 
@@ -66,8 +67,52 @@ def _check_statement(st: str, skill: JobSkill, job: JobAnalysis, model: ResumeMo
         raise _err("fact_new_entity", "Names must come from your resume.", field="statement",
                    details={"token": w})  # fmt: skip
     _format(st)
+    if _VERBLESS_LEAD.match(st.strip()):
+        raise _err(
+            "fact_format", "Start the bullet with a concrete action verb.", field="statement"
+        )
     if is_english(st).non_latin_ratio > 0.2:
         raise _err("fact_language", "Write the fact in English.", field="statement")
+
+
+def _check_redundant_bullet(
+    st: str, eid: str, base: ResumeDraft, existing: Sequence[UserFact]
+) -> None:
+    stems = vocab_stems(st)
+    if len(stems) < 4:
+        return
+    base_bullets = [
+        i.text for i in base.items if i.entry_id == eid and i.role == "bullet" and i.text
+    ]
+    fact_bullets = [
+        f.statement for f in existing if f.target == "bullet" and eid in f.entry_ids and f.statement
+    ]
+    for cand in fact_bullets:
+        other = vocab_stems(cand)
+        if len(other) < 4:
+            continue
+        inter = len(stems & other)
+        union = len(stems | other)
+        if (union > 0 and inter / union >= 0.50) or (inter / len(stems) >= 0.70):
+            raise _err(
+                "fact_redundant_bullet",
+                "This bullet closely repeats an existing bullet in the same experience. "
+                "Describe a distinct action instead.",
+                field="statement",
+            )
+    for cand in base_bullets:
+        other = vocab_stems(cand)
+        if len(other) < 4:
+            continue
+        inter = len(stems & other)
+        union = len(stems | other)
+        if union > 0 and inter / union >= 0.85:
+            raise _err(
+                "fact_redundant_bullet",
+                "This bullet closely repeats an existing bullet in the same experience. "
+                "Describe a distinct action instead.",
+                field="statement",
+            )
 
 
 def _entries(inp: UserFactIn, model: ResumeModel) -> None:
@@ -125,6 +170,7 @@ def validate_fact(
                    field="statement")  # fmt: skip
     if inp.target == "bullet":
         _check_statement(st, skill, job, model)
+        _check_redundant_bullet(st, inp.entry_ids[0], base, existing)
     if len(existing) >= limit:
         raise _err("fact_limit", f"You reached the limit of {limit} facts for this draft.",
                    details={"current": limit, "hard_max": HARD_MAX_FACTS})  # fmt: skip

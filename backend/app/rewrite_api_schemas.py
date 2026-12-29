@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.rewrite.skills_audit import UnbackedSkill
 from app.rewrite.types import LengthInfo, PagesInfo, PageSize, ReportItem, ScoreEstimate
 from app.schemas import (
     Change,
@@ -207,6 +208,7 @@ class RewriteOut(BaseModel):
     length: LengthInfo | None = None
     pages: PagesInfo | None = None
     report_items: list[ReportItem] = Field(default_factory=list)
+    unbacked_skills: list[UnbackedSkill] = Field(default_factory=list)
     preview_text: str
     trust: TrustReport
     warnings: list[str] = Field(default_factory=list)

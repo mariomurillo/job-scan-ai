@@ -34,6 +34,7 @@ from app.rewrite.normalize import squash
 from app.rewrite.render import render_text
 from app.rewrite.report_items import build_report_items
 from app.rewrite.rescore import estimate_scores
+from app.rewrite.skills_audit import find_unbacked_skills
 from app.rewrite.types import (
     REFUSAL_LANGUAGE,
     REFUSAL_TRUST,
@@ -400,6 +401,7 @@ def view(db: Session, row: Rewrite, job=None, ex=None) -> RewriteOut:  # type: i
     )
     out = store.to_out(ld, preview, job)
     out.report_items = _report_items(db, row, ld, job, ex, preview)
+    out.unbacked_skills = find_unbacked_skills(out.items, out.changes)
     return out
 
 
